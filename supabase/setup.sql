@@ -20,7 +20,9 @@ alter table public.store_content enable row level security;
 
 grant usage on schema public to anon, authenticated;
 grant select on public.store_products, public.store_content to anon, authenticated;
-grant insert, update, delete on public.store_products, public.store_content to authenticated;
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.store_products, public.store_content to service_role;
+revoke insert, update, delete on public.store_products, public.store_content from anon, authenticated;
 
 drop policy if exists "Public can read store products" on public.store_products;
 create policy "Public can read store products"
@@ -32,30 +34,9 @@ create policy "Public can read store content"
   on public.store_content for select to anon, authenticated
   using (true);
 
-create or replace function public.is_store_admin()
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select auth.uid() = 'REPLACE_WITH_AUTH_USER_UUID'::uuid
-$$;
-
-revoke all on function public.is_store_admin() from public, anon;
-grant execute on function public.is_store_admin() to authenticated;
-
 drop policy if exists "Store admin can manage products" on public.store_products;
-create policy "Store admin can manage products"
-  on public.store_products for all to authenticated
-  using (public.is_store_admin())
-  with check (public.is_store_admin());
-
 drop policy if exists "Store admin can manage content" on public.store_content;
-create policy "Store admin can manage content"
-  on public.store_content for all to authenticated
-  using (public.is_store_admin())
-  with check (public.is_store_admin());
+drop function if exists public.is_store_admin();
 
 create or replace function public.publish_store(p_products jsonb, p_content jsonb)
 returns void
@@ -92,8 +73,8 @@ begin
 end
 $$;
 
-revoke all on function public.publish_store(jsonb, jsonb) from public, anon;
-grant execute on function public.publish_store(jsonb, jsonb) to authenticated;
+revoke all on function public.publish_store(jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.publish_store(jsonb, jsonb) to service_role;
 
 insert into public.store_products
   (id, name, category, price, emoji, background, badge, description, sort_order)

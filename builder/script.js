@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const config=window.WOO_PRINTS_SUPABASE;
 const supabase=config?createClient(config.url,config.publishableKey):null;
+let csrfToken="";
 const defaults=[
   {id:1,name:"Hex Desk Organiser",cat:"Desk",price:12,emoji:"🗂️",bg:"#d9e5c9",tag:"BESTSELLER",desc:"Tidy up your setup"},
   {id:2,name:"Cable Tidy Clips (4 pack)",cat:"Desk",price:5,emoji:"🔗",bg:"#e5d8c8",tag:"",desc:"Keep cables under control"},
@@ -23,6 +24,12 @@ const defaultSite={
 let products=[],site={};
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+async function adminRequest(url,options={}){
+  const response=await fetch(url,{...options,credentials:"same-origin"});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||`Request failed (${response.status}).`);
+  return result;
+}
 function setToast(message,isError=false){
   const toast=$("toast");toast.textContent=message;toast.classList.toggle("error",isError);toast.classList.add("show");
   clearTimeout(setToast.timer);setToast.timer=setTimeout(()=>toast.classList.remove("show"),3500);
@@ -62,8 +69,11 @@ function collectSite(){
 async function publish(showSuccess=true){
   if(!supabase)throw new Error("Supabase isn’t configured. Check the Render environment variables.");
   const publishedSite=collectSite();
-  const {error}=await supabase.rpc("publish_store",{p_products:products,p_content:publishedSite});
-  if(error)throw new Error(error.message);
+  await adminRequest("/api/admin/publish",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},
+    body:JSON.stringify({products,content:publishedSite})
+  });
   site=publishedSite;$("preview-frame").src="/?preview="+Date.now();
   if(showSuccess)setToast("Changes published for all visitors.");
 }
@@ -77,17 +87,22 @@ $("login-form").addEventListener("submit",async event=>{
   if(!supabase){showLogin("Supabase URL or publishable key is missing.");return}
   const button=event.currentTarget.querySelector("button[type=submit]");button.disabled=true;
   try{
-    const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
-    if(error)throw error;
+    const result=await adminRequest("/api/admin/login",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({password:$("password").value})
+    });
+    csrfToken=result.csrfToken;
     $("password").value="";
     try{await showAdmin()}catch(error){setToast("Signed in, but couldn’t load the shop: "+error.message,true)}
   }catch(error){showLogin(error.message)}
   finally{button.disabled=false}
 });
 $("logout").addEventListener("click",async()=>{
-  const {error}=await supabase.auth.signOut();
-  if(error){setToast(error.message,true);return}
-  showLogin();
+  try{
+    await adminRequest("/api/admin/logout",{method:"POST",headers:{"X-CSRF-Token":csrfToken}});
+    csrfToken="";showLogin();
+  }catch(error){setToast(error.message,true)}
 });
 $("new-product").onclick=clearForm;$("cancel-edit").onclick=clearForm;
 $("product-form").addEventListener("submit",async event=>{
@@ -123,9 +138,11 @@ $("reset").onclick=async()=>{
 async function initialize(){
   if(!supabase){showLogin("Supabase URL or publishable key is missing.");return}
   try{
-    const {data,error}=await supabase.auth.getSession();
-    if(error)throw error;
-    if(data.session){try{await showAdmin()}catch(loadError){setToast(loadError.message,true)}}
+    const result=await adminRequest("/api/admin/session");
+    if(result.authenticated){
+      csrfToken=result.csrfToken;
+      try{await showAdmin()}catch(loadError){setToast(loadError.message,true)}
+    }
     else showLogin();
   }catch(error){showLogin(error.message)}
 }

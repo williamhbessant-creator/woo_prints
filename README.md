@@ -1,23 +1,26 @@
 # Woo Prints
 
-Woo Prints serves a product storefront and a Supabase-authenticated editor. Supabase stores the shared catalogue and page content; Row Level Security restricts publishing to the designated admin user.
+Woo Prints serves a product storefront and a password-protected editor. Supabase stores the shared catalogue and page content. The editor password and Supabase secret key are used only by the Flask server; neither is sent to the browser.
 
 ## Configure Supabase
 
-1. In Supabase, create an Auth user for the shop owner under **Authentication → Users**. Confirm the email if prompted, then copy that user's UUID.
-2. Open `supabase/setup.sql`, replace `REPLACE_WITH_AUTH_USER_UUID` with the user's UUID, then run the file in the Supabase SQL Editor. This creates the tables, demo products, RLS policies, and atomic publish function.
-3. Find the project URL in **Project Settings → API** and the **Publishable key** under **API Keys**.
+1. Run `supabase/setup.sql` in the Supabase SQL Editor. It creates the tables, demo products, public read policies, and server-only publishing function. No Auth user or UUID replacement is needed.
+2. In **Project Settings → API**, copy the project URL, the **Publishable key**, and a **Secret key**. If your project only shows a legacy `service_role` key, that can be used as the server secret.
 
 ## Deploy on Render
 
-1. In the Render service's **Environment** settings, add:
-   - `SUPABASE_URL` — the project URL, such as `https://your-project.supabase.co`
-   - `SUPABASE_PUBLISHABLE_KEY` — the `sb_publishable_...` key
-2. Remove the old `DATABASE_URL` and `ADMIN_PASSWORD` variables if they are still set. Do not use a Supabase secret/service-role key in the browser app.
-3. Deploy the latest commit. Render serves the storefront at `/` and the editor at `/builder/`.
-4. Sign in to the editor with the Supabase Auth email and password created in step 1.
+In the Render service's **Environment** settings, add:
 
-The project URL and publishable key are delivered to the browser and are intended to be public. Database access is protected by the RLS policies in `supabase/setup.sql`; do not disable RLS or replace the publishable key with a secret key.
+- `SUPABASE_URL` — the project URL, such as `https://your-project.supabase.co`
+- `SUPABASE_PUBLISHABLE_KEY` — the `sb_publishable_...` key, used for public storefront reads
+- `SUPABASE_SECRET_KEY` — the `sb_secret_...` key (or legacy `service_role` key); keep this private on the server
+- `ADMIN_PASSWORD` — the password used to sign in to the editor
+- `SECRET_KEY` — a long random value used to secure admin sessions
+- `SESSION_COOKIE_SECURE` — `true` on Render; the Blueprint configures this automatically
+
+Remove the old `DATABASE_URL` if it is still set. Set `ADMIN_PASSWORD` to the password you want to use; choose a long, unique password. Never put the Supabase secret/service-role key in browser code or use it as the publishable key.
+
+Deploy the latest commit. Render serves the storefront at `/` and the password-only editor at `/builder/`.
 
 ## Run locally
 
@@ -29,6 +32,10 @@ python -m venv .venv
 pip install -r requirements.txt
 $env:SUPABASE_URL = "https://your-project.supabase.co"
 $env:SUPABASE_PUBLISHABLE_KEY = "sb_publishable_..."
+$env:SUPABASE_SECRET_KEY = "sb_secret_..."
+$env:ADMIN_PASSWORD = "choose-a-long-unique-password"
+$env:SECRET_KEY = "choose-a-long-random-session-secret"
+$env:SESSION_COOKIE_SECURE = "false"
 python app.py
 ```
 
