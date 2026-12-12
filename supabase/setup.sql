@@ -7,13 +7,30 @@ create table if not exists public.store_products (
   background text not null check (background ~ '^#[0-9A-Fa-f]{6}$'),
   badge text not null default '',
   description text not null,
-  sort_order integer not null
+  sort_order integer not null,
+  image_url text not null default ''
 );
+
+alter table public.store_products
+  add column if not exists image_url text not null default '';
 
 create table if not exists public.store_content (
   id smallint primary key check (id = 1),
   content jsonb not null check (jsonb_typeof(content) = 'object')
 );
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'product-images',
+  'product-images',
+  true,
+  5242880,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
 
 alter table public.store_products enable row level security;
 alter table public.store_content enable row level security;
@@ -61,10 +78,11 @@ begin
     from jsonb_array_elements(p_products) with ordinality as products(value, ordinality)
   loop
     insert into public.store_products
-      (id, name, category, price, emoji, background, badge, description, sort_order)
+      (id, name, category, price, emoji, background, badge, description, sort_order, image_url)
     values
       ((item->>'id')::bigint, item->>'name', item->>'cat', (item->>'price')::numeric,
-       item->>'emoji', item->>'bg', coalesce(item->>'tag', ''), item->>'desc', item_order);
+       coalesce(item->>'emoji', ''), item->>'bg', coalesce(item->>'tag', ''), item->>'desc',
+       item_order, coalesce(item->>'imageUrl', ''));
   end loop;
 
   insert into public.store_content (id, content)

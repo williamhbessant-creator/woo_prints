@@ -1,0 +1,66 @@
+.product-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.25s;
+}
+
+.product-card:hover .product-photo {
+  transform: scale(1.05);
+}
+
+.product-photo-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #ffffff35, #0000000a);
+}
+
+.product-photo-placeholder span,
+.cart-photo-placeholder {
+  color: #687267;
+  font: 9px "DM Mono", monospace;
+  letter-spacing: 0.12em;
+}
+
+.product-art .sku,
+.product-art .add {
+  z-index: 1;
+}
+
+.cart-thumb {
+  position: relative;
+  overflow: hidden;
+}
+
+.cart-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cart-photo-placeholder {
+  font-size: 7px;
+}
+
+.product-image-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 14px;
+}
+
+.product-image-preview[hidden] {
+  display: none;
+}
+
+.product-image-preview img {
+  width: min(180px, 60%);
+  height: 140px;
+  object-fit: cover;
+  border: 1px solid #d9dbd3;
+  background: #f8f8f3;
+}

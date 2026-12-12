@@ -11,7 +11,7 @@ async function loadStore(){
   if(productsError)throw productsError;
   const {data:contentRow,error:contentError}=await supabase.from("store_content").select("content").eq("id",1).single();
   if(contentError)throw contentError;
-  products=productRows.map(row=>({id:row.id,name:row.name,cat:row.category,price:Number(row.price),emoji:row.emoji,bg:row.background,tag:row.badge,desc:row.description}));
+  products=productRows.map(row=>({id:row.id,name:row.name,cat:row.category,price:Number(row.price),imageUrl:row.image_url,bg:row.background,tag:row.badge,desc:row.description}));
   site=contentRow.content;
   $("hero-title").innerHTML=site.heroTitle;$("hero-intro").textContent=site.heroIntro;
   $("custom-title").innerHTML=site.customTitle;$("custom-intro").textContent=site.customIntro;
@@ -25,7 +25,7 @@ async function loadStore(){
 function renderProducts(){
   const query=$("search").value.toLowerCase().trim();
   const list=products.filter(p=>(cat==="All"||p.cat===cat)&&(p.name.toLowerCase().includes(query)||p.desc.toLowerCase().includes(query)));
-  $("products").innerHTML=list.length?list.map(p=>`<article class="product-card"><div class="product-art" style="background:${escapeHtml(p.bg)}"><span class="sku">${escapeHtml(p.tag||p.cat.toUpperCase())}</span><span class="emoji">${escapeHtml(p.emoji)}</span><button class="add" data-add="${p.id}">ADD TO BAG — ${money(p.price)}</button></div><div class="product-meta"><div><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(p.desc)}</p></div><span class="price">${money(p.price)}</span></div></article>`).join(""):'<p class="empty">No matching prints. Try another search.</p>';
+  $("products").innerHTML=list.length?list.map(p=>`<article class="product-card"><div class="product-art" style="background:${escapeHtml(p.bg)}"><span class="sku">${escapeHtml(p.tag||p.cat.toUpperCase())}</span>${p.imageUrl?`<img class="product-photo" src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" loading="lazy">`:'<div class="product-photo-placeholder"><span>ADD A PHOTO</span></div>'}<button class="add" data-add="${p.id}">ADD TO BAG — ${money(p.price)}</button></div><div class="product-meta"><div><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(p.desc)}</p></div><span class="price">${money(p.price)}</span></div></article>`).join(""):'<p class="empty">No matching prints. Try another search.</p>';
 }
 function saveCart(){localStorage.setItem("woo-prints-cart",JSON.stringify(cart))}
 function add(id){const item=cart.find(x=>x.id===id);item?item.qty++:cart.push({id,qty:1});saveCart();renderCart();toast("Added to your bag")}
@@ -34,7 +34,7 @@ function removeItem(id){cart=cart.filter(x=>x.id!==id);saveCart();renderCart()}
 function renderCart(){
   const count=cart.reduce((sum,item)=>sum+item.qty,0);
   $("bag-count").textContent=count;$("drawer-count").textContent=count+" item"+(count===1?"":"s");
-  $("cart-lines").innerHTML=cart.length?cart.map(item=>{const p=products.find(product=>product.id===item.id);return `<div class="cart-item"><div class="cart-thumb" style="background:${escapeHtml(p.bg)}">${escapeHtml(p.emoji)}</div><div><h3>${escapeHtml(p.name)}</h3><p>${money(p.price)}</p><div class="qty"><button data-qty="${p.id}" data-delta="-1">−</button>${item.qty}<button data-qty="${p.id}" data-delta="1">+</button></div></div><div><b>${money(p.price*item.qty)}</b><br><button class="remove" data-remove="${p.id}">Remove</button></div></div>`}).join(""):'<p class="empty">Your bag is empty.<br>Go find something to print.</p>';
+  $("cart-lines").innerHTML=cart.length?cart.map(item=>{const p=products.find(product=>product.id===item.id);return `<div class="cart-item"><div class="cart-thumb" style="background:${escapeHtml(p.bg)}">${p.imageUrl?`<img src="${escapeHtml(p.imageUrl)}" alt="" loading="lazy">`:'<span class="cart-photo-placeholder">PHOTO</span>'}</div><div><h3>${escapeHtml(p.name)}</h3><p>${money(p.price)}</p><div class="qty"><button data-qty="${p.id}" data-delta="-1">−</button>${item.qty}<button data-qty="${p.id}" data-delta="1">+</button></div></div><div><b>${money(p.price*item.qty)}</b><br><button class="remove" data-remove="${p.id}">Remove</button></div></div>`}).join(""):'<p class="empty">Your bag is empty.<br>Go find something to print.</p>';
   $("total").textContent=money(cart.reduce((sum,item)=>sum+products.find(p=>p.id===item.id).price*item.qty,0));
 }
 function openCart(){$("drawer").classList.add("open");$("shade").classList.add("open")}

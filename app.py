@@ -9,15 +9,18 @@ import secrets
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 import stripe
 from flask import Flask, Response, jsonify, request, send_from_directory, session
 
 
 ROOT = Path(__file__).resolve().parent
+MAX_PRODUCT_IMAGE_BYTES = 5 * 1024 * 1024
 app = Flask(__name__)
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY"),
+    MAX_CONTENT_LENGTH=MAX_PRODUCT_IMAGE_BYTES + 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Strict",
     SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "true").lower() == "true",
@@ -336,9 +339,66 @@ def admin_publish():
         return jsonify(error="Could not reach Supabase to publish changes."), 502
 
 
+@app.post("/api/admin/upload-image")
+def admin_upload_image():
+    if not admin_is_authenticated():
+        return jsonify(error="Sign in is required."), 401
+    if not valid_csrf_token():
+        return jsonify(error="Invalid security token. Refresh and try again."), 403
+
+    image = request.files.get("image")
+    if image is None:
+        return jsonify(error="Choose a product photo first."), 400
+    contents = image.stream.read(MAX_PRODUCT_IMAGE_BYTES + 1)
+    if not contents:
+        return jsonify(error="The selected photo is empty."), 400
+    if len(contents) > MAX_PRODUCT_IMAGE_BYTES:
+        return jsonify(error="Photos must be 5 MB or smaller."), 413
+
+    if contents.startswith(b"\xff\xd8\xff"):
+        extension, content_type = "jpg", "image/jpeg"
+    elif contents.startswith(b"\x89PNG\r\n\x1a\n"):
+        extension, content_type = "png", "image/png"
+    elif contents[:4] == b"RIFF" and contents[8:12] == b"WEBP":
+        extension, content_type = "webp", "image/webp"
+    else:
+        return jsonify(error="Use a JPEG, PNG, or WebP photo."), 415
+
+    project_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    secret_key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    if not project_url or not secret_key:
+        app.logger.error("Supabase project URL or server secret key is not configured.")
+        return jsonify(error="Photo uploads are not configured."), 503
+
+    object_name = f"{uuid4().hex}.{extension}"
+    upload_request = Request(
+        f"{project_url}/storage/v1/object/product-images/{object_name}",
+        data=contents,
+        headers={
+            "apikey": secret_key,
+            "Authorization": f"Bearer {secret_key}",
+            "Content-Type": content_type,
+            "Cache-Control": "max-age=3600",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(upload_request, timeout=20):
+            pass
+    except HTTPError as error:
+        app.logger.error("Supabase Storage upload returned HTTP %s.", error.code)
+        return jsonify(error="Supabase could not save the photo. Check the Storage setup."), 502
+    except (URLError, TimeoutError, ValueError):
+        app.logger.exception("Could not upload product photo to Supabase Storage.")
+        return jsonify(error="Could not reach Supabase Storage."), 502
+
+    public_url = f"{project_url}/storage/v1/object/public/product-images/{object_name}"
+    return jsonify(url=public_url)
+
+
 @app.get("/<path:asset>")
 def public_asset(asset):
-    if asset not in {"style.css", "script.js", "builder/style.css", "builder/script.js"}:
+    if asset not in {"style.css", "photos.css", "script.js", "builder/style.css", "builder/script.js"}:
         return "Not found", 404
     return send_from_directory(ROOT, asset)
 

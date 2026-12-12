@@ -4,14 +4,14 @@ const config=window.WOO_PRINTS_SUPABASE;
 const supabase=config?createClient(config.url,config.publishableKey):null;
 let csrfToken="";
 const defaults=[
-  {id:1,name:"Hex Desk Organiser",cat:"Desk",price:12,emoji:"🗂️",bg:"#d9e5c9",tag:"BESTSELLER",desc:"Tidy up your setup"},
-  {id:2,name:"Cable Tidy Clips (4 pack)",cat:"Desk",price:5,emoji:"🔗",bg:"#e5d8c8",tag:"",desc:"Keep cables under control"},
-  {id:3,name:"Mini Plant Pot",cat:"Home",price:8,emoji:"🪴",bg:"#d7e3d5",tag:"",desc:"A home for tiny plants"},
-  {id:4,name:"Articulated Flexi Lizard",cat:"Gifts",price:9,emoji:"🦎",bg:"#dce3b9",tag:"POPULAR",desc:"A fun flexible desk buddy"},
-  {id:5,name:"Headphone Stand",cat:"Desk",price:16,emoji:"🎧",bg:"#d8d9e8",tag:"NEW",desc:"Give your headphones a home"},
-  {id:6,name:"Phone Stand",cat:"Gadgets",price:7,emoji:"📱",bg:"#e8d9c9",tag:"",desc:"A handy viewing angle"},
-  {id:7,name:"Geometric Tea Light Holder",cat:"Home",price:11,emoji:"🏮",bg:"#e9d6c7",tag:"",desc:"A little shape and glow"},
-  {id:8,name:"Custom Name Keyring",cat:"Gifts",price:6,emoji:"🔑",bg:"#d4e2e5",tag:"CUSTOM",desc:"Add a name or short word"}
+  {id:1,name:"Hex Desk Organiser",cat:"Desk",price:12,imageUrl:"",bg:"#d9e5c9",tag:"BESTSELLER",desc:"Tidy up your setup"},
+  {id:2,name:"Cable Tidy Clips (4 pack)",cat:"Desk",price:5,imageUrl:"",bg:"#e5d8c8",tag:"",desc:"Keep cables under control"},
+  {id:3,name:"Mini Plant Pot",cat:"Home",price:8,imageUrl:"",bg:"#d7e3d5",tag:"",desc:"A home for tiny plants"},
+  {id:4,name:"Articulated Flexi Lizard",cat:"Gifts",price:9,imageUrl:"",bg:"#dce3b9",tag:"POPULAR",desc:"A fun flexible desk buddy"},
+  {id:5,name:"Headphone Stand",cat:"Desk",price:16,imageUrl:"",bg:"#d8d9e8",tag:"NEW",desc:"Give your headphones a home"},
+  {id:6,name:"Phone Stand",cat:"Gadgets",price:7,imageUrl:"",bg:"#e8d9c9",tag:"",desc:"A handy viewing angle"},
+  {id:7,name:"Geometric Tea Light Holder",cat:"Home",price:11,imageUrl:"",bg:"#e9d6c7",tag:"",desc:"A little shape and glow"},
+  {id:8,name:"Custom Name Keyring",cat:"Gifts",price:6,imageUrl:"",bg:"#d4e2e5",tag:"CUSTOM",desc:"Add a name or short word"}
 ];
 const defaultSite={
   heroTitle:"Ideas made<br> <em>real.</em>",
@@ -24,6 +24,7 @@ const defaultSite={
 let products=[],site={};
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+let localPreviewUrl="";
 async function adminRequest(url,options={}){
   const response=await fetch(url,{...options,credentials:"same-origin"});
   const result=await response.json();
@@ -47,14 +48,22 @@ async function loadStore(){
   if(productsError)throw productsError;
   const {data:contentRow,error:contentError}=await supabase.from("store_content").select("content").eq("id",1).single();
   if(contentError)throw contentError;
-  products=productRows.map(row=>({id:row.id,name:row.name,cat:row.category,price:Number(row.price),emoji:row.emoji,bg:row.background,tag:row.badge,desc:row.description}));
+  products=productRows.map(row=>({id:row.id,name:row.name,cat:row.category,price:Number(row.price),imageUrl:row.image_url,bg:row.background,tag:row.badge,desc:row.description}));
   site=contentRow.content;renderProducts();loadSite();$("preview-frame").src="/?preview="+Date.now();
 }
 function renderProducts(){
   $("product-list").innerHTML=products.length?products.map(p=>`<div class="product-row"><div><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(p.cat)}</small></div><b>£${Number(p.price).toFixed(2)}</b><div class="product-row-actions"><button data-edit="${p.id}">Edit</button><button data-delete="${p.id}">Delete</button></div></div>`).join(""):'<p class="empty">No products yet.</p>';
 }
 function clearForm(){
-  $("product-form").reset();$("product-id").value="";$("product-bg").value="#d9e5c9";$("product-emoji").value="";$("product-tag").value="";
+  $("product-form").reset();$("product-id").value="";$("product-image-url").value="";$("product-bg").value="#d9e5c9";$("product-tag").value="";
+  setImagePreview("");
+}
+function setImagePreview(url){
+  if(localPreviewUrl){URL.revokeObjectURL(localPreviewUrl);localPreviewUrl=""}
+  const preview=$("product-image-preview"),image=$("product-image-preview-img");
+  if(!url){image.removeAttribute("src");preview.hidden=true;return}
+  image.src=url;preview.hidden=false;
+  if(url.startsWith("blob:"))localPreviewUrl=url;
 }
 function loadSite(){
   $("hero-title").value=site.heroTitle;$("hero-intro").value=site.heroIntro;
@@ -105,22 +114,51 @@ $("logout").addEventListener("click",async()=>{
   }catch(error){setToast(error.message,true)}
 });
 $("new-product").onclick=clearForm;$("cancel-edit").onclick=clearForm;
+$("product-image").addEventListener("change",()=>{
+  const file=$("product-image").files[0];
+  if(file)setImagePreview(URL.createObjectURL(file));
+});
+$("remove-product-image").onclick=()=>{
+  $("product-image").value="";$("product-image-url").value="";setImagePreview("");
+};
 $("product-form").addEventListener("submit",async event=>{
   event.preventDefault();
+  const submitButton=event.currentTarget.querySelector('button[type="submit"]');
+  submitButton.disabled=true;
   const id=$("product-id").value;
-  const product={id:id?Number(id):Date.now(),name:$("product-name").value.trim(),cat:$("product-cat").value,
-    price:Number($("product-price").value),emoji:$("product-emoji").value.trim()||"✨",bg:$("product-bg").value,
-    tag:$("product-tag").value.trim().toUpperCase(),desc:$("product-desc").value.trim()};
-  if(id){const index=products.findIndex(item=>item.id===Number(id));if(index<0){setToast("That product no longer exists. Reload the shop and try again.",true);return}products[index]=product}else products.unshift(product);
-  try{await publish();clearForm();renderProducts()}catch(error){setToast(error.message,true)}
+  const previousProducts=products;
+  try{
+    let imageUrl=$("product-image-url").value;
+    const file=$("product-image").files[0];
+    if(file){
+      if(file.size>5*1024*1024)throw new Error("Photos must be 5 MB or smaller.");
+      const formData=new FormData();formData.append("image",file);
+      const result=await adminRequest("/api/admin/upload-image",{
+        method:"POST",headers:{"X-CSRF-Token":csrfToken},body:formData
+      });
+      imageUrl=result.url;
+    }
+    const product={id:id?Number(id):Date.now(),name:$("product-name").value.trim(),cat:$("product-cat").value,
+      price:Number($("product-price").value),emoji:"",imageUrl,bg:$("product-bg").value,
+      tag:$("product-tag").value.trim().toUpperCase(),desc:$("product-desc").value.trim()};
+    products=products.map(item=>({...item}));
+    if(id){
+      const index=products.findIndex(item=>item.id===Number(id));
+      if(index<0)throw new Error("That product no longer exists. Reload the shop and try again.");
+      products[index]=product;
+    }else products.unshift(product);
+    await publish();clearForm();renderProducts();
+  }catch(error){products=previousProducts;renderProducts();setToast(error.message,true)}
+  finally{submitButton.disabled=false}
 });
 $("product-list").addEventListener("click",async event=>{
   const edit=event.target.dataset.edit,remove=event.target.dataset.delete;
   if(edit){
     const product=products.find(item=>item.id===Number(edit));if(!product)return;
     $("product-id").value=product.id;$("product-name").value=product.name;$("product-cat").value=product.cat;
-    $("product-price").value=product.price;$("product-desc").value=product.desc;$("product-emoji").value=product.emoji;
-    $("product-tag").value=product.tag;$("product-bg").value=product.bg;
+    $("product-price").value=product.price;$("product-desc").value=product.desc;
+    $("product-image").value="";$("product-image-url").value=product.imageUrl||"";
+    $("product-tag").value=product.tag;$("product-bg").value=product.bg;setImagePreview(product.imageUrl||"");
   }
   if(remove){
     const previous=products;products=products.filter(product=>product.id!==Number(remove));

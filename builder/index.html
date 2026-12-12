@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Woo Prints Admin</title>
   <link rel="stylesheet" href="/builder/style.css">
+  <link rel="stylesheet" href="/photos.css">
 </head>
 <body>
   <main id="login-screen" class="login-screen">
@@ -40,7 +41,13 @@
             <label>Product name<input id="product-name" required maxlength="120" placeholder="Hex Desk Organiser"></label>
             <div class="two-col"><label>Category<select id="product-cat"><option>Desk</option><option>Home</option><option>Gadgets</option><option>Gifts</option></select></label><label>Price (£)<input id="product-price" type="number" min="0" max="9999999.99" step="0.01" required placeholder="12.00"></label></div>
             <label>Description<input id="product-desc" required maxlength="240" placeholder="Tidy up your setup"></label>
-            <div class="two-col"><label>Emoji<input id="product-emoji" maxlength="16" placeholder="🗂️"></label><label>Badge<input id="product-tag" maxlength="30" placeholder="NEW"></label></div>
+            <label>Product photo (JPEG, PNG or WebP; up to 5 MB)<input id="product-image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+            <input id="product-image-url" type="hidden">
+            <div class="product-image-preview" id="product-image-preview" hidden>
+              <img id="product-image-preview-img" alt="Product photo preview">
+              <button type="button" class="secondary" id="remove-product-image">Remove photo</button>
+            </div>
+            <label>Badge<input id="product-tag" maxlength="30" placeholder="NEW"></label>
             <label>Card colour<input id="product-bg" type="color" value="#d9e5c9"></label>
             <div class="form-actions"><button type="button" class="secondary" id="cancel-edit">Clear</button><button type="submit" class="primary">Save product</button></div>
           </form>
