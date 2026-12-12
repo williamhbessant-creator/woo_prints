@@ -3,72 +3,70 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Woo Prints Builder</title>
-  <link rel="stylesheet" href="style.css">
+  <title>Woo Prints Admin</title>
+  <link rel="stylesheet" href="/builder/style.css">
 </head>
 <body>
-  <aside class="sidebar">
-    <a class="brand" href="../index.html" target="_blank"><span>WP</span> WOO PRINTS <small>PAGE BUILDER</small></a>
-    <button class="nav active" data-panel="products">Products</button>
-    <button class="nav" data-panel="content">Page content</button>
-    <button class="nav" data-panel="settings">Store settings</button>
-  </aside>
-
-  <main class="workspace">
-    <header class="topbar">
-      <div><p>Woo Prints</p><h1 id="page-heading">Products</h1></div>
-      <div class="actions"><button class="secondary" id="reset">Reset demo</button><button class="primary" id="save">Save & publish</button></div>
-    </header>
-
-    <section class="panel active" id="products-panel">
-      <div class="panel-head">
-        <div><p class="kicker">SHOP CATALOGUE</p><h2>Add and manage prints</h2></div>
-        <button class="add" id="new-product">+ Add product</button>
-      </div>
-      <div class="editor-layout">
-        <form class="product-form" id="product-form">
-          <input type="hidden" id="product-id">
-          <label>Product name<input id="product-name" required placeholder="Hex Desk Organiser"></label>
-          <div class="two-col">
-            <label>Category<select id="product-cat"><option>Desk</option><option>Home</option><option>Gadgets</option><option>Gifts</option></select></label>
-            <label>Price (£)<input id="product-price" type="number" min="0" step="0.01" required placeholder="12.00"></label>
-          </div>
-          <label>Description<input id="product-desc" required placeholder="Tidy up your setup"></label>
-          <div class="two-col">
-            <label>Emoji<input id="product-emoji" maxlength="4" placeholder="🗂️"></label>
-            <label>Badge<input id="product-tag" placeholder="NEW"></label>
-          </div>
-          <label>Card colour<input id="product-bg" type="color" value="#d9e5c9"></label>
-          <div class="form-actions"><button type="button" class="secondary" id="cancel-edit">Clear</button><button type="submit" class="primary">Save product</button></div>
-        </form>
-        <div class="product-list-wrap"><div class="list-head"><span>Product</span><span>Price</span><span></span></div><div id="product-list"></div></div>
-      </div>
-    </section>
-
-    <section class="panel" id="content-panel">
-      <div class="panel-head"><div><p class="kicker">PAGE EDITOR</p><h2>Website copy</h2></div></div>
-      <div class="content-form">
-        <label>Hero title (HTML allowed)<textarea id="hero-title" rows="2">Ideas made&lt;br&gt; &lt;em&gt;real.&lt;/em&gt;</textarea></label>
-        <label>Hero introduction<textarea id="hero-intro" rows="4"></textarea></label>
-        <label>Custom section title (HTML allowed)<textarea id="custom-title" rows="2">Dream it.&lt;br&gt;&lt;em&gt;We'll print it.&lt;/em&gt;</textarea></label>
-        <label>Custom section introduction<textarea id="custom-intro" rows="4"></textarea></label>
-      </div>
-    </section>
-
-    <section class="panel" id="settings-panel">
-      <div class="panel-head"><div><p class="kicker">STORE SETTINGS</p><h2>Business details</h2></div></div>
-      <div class="content-form">
-        <label>Store name<input id="store-name" value="Woo Prints"></label>
-        <label>Custom enquiry email<input id="store-email" type="email" value="hello@woo-prints.example"></label>
-      </div>
-    </section>
+  <main id="login-screen" class="login-screen">
+    <form id="login-form" class="login-card">
+      <a class="brand" href="/">WP <span>WOO PRINTS</span></a>
+      <p class="kicker">STORE ADMIN</p>
+      <h1>Sign in</h1>
+      <p>Sign in to manage products and publish changes to your shop.</p>
+      <label for="password">Admin password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button class="primary" type="submit">SIGN IN</button>
+      <p class="login-error" id="login-error" role="alert"></p>
+    </form>
   </main>
-
-  <aside class="preview">
-    <div class="preview-head"><span>LIVE PREVIEW</span><a href="../index.html" target="_blank">Open storefront ↗</a></div>
-    <iframe id="preview-frame" src="../index.html" title="Woo Prints storefront preview"></iframe>
-  </aside>
-  <div class="toast" id="toast">Saved and published</div>
-  <script src="script.js"></script>
+  <div id="app-shell" class="app-shell" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="/" target="_blank"><span>WP</span> WOO PRINTS <small>STORE ADMIN</small></a>
+      <button class="nav active" data-panel="products">Products</button>
+      <button class="nav" data-panel="content">Page content</button>
+      <button class="nav" data-panel="settings">Store settings</button>
+      <button class="nav logout" id="logout">Sign out</button>
+    </aside>
+    <main class="workspace">
+      <header class="topbar">
+        <div><p>Woo Prints</p><h1 id="page-heading">Products</h1></div>
+        <div class="actions"><button class="secondary" id="reset">Reset demo</button><button class="primary" id="save">Save & publish</button></div>
+      </header>
+      <section class="panel active" id="products-panel">
+        <div class="panel-head"><div><p class="kicker">SHOP CATALOGUE</p><h2>Add and manage prints</h2></div><button class="add" id="new-product">+ Add product</button></div>
+        <div class="editor-layout">
+          <form class="product-form" id="product-form">
+            <input type="hidden" id="product-id">
+            <label>Product name<input id="product-name" required maxlength="120" placeholder="Hex Desk Organiser"></label>
+            <div class="two-col"><label>Category<select id="product-cat"><option>Desk</option><option>Home</option><option>Gadgets</option><option>Gifts</option></select></label><label>Price (£)<input id="product-price" type="number" min="0" max="9999999.99" step="0.01" required placeholder="12.00"></label></div>
+            <label>Description<input id="product-desc" required maxlength="240" placeholder="Tidy up your setup"></label>
+            <div class="two-col"><label>Emoji<input id="product-emoji" maxlength="16" placeholder="🗂️"></label><label>Badge<input id="product-tag" maxlength="30" placeholder="NEW"></label></div>
+            <label>Card colour<input id="product-bg" type="color" value="#d9e5c9"></label>
+            <div class="form-actions"><button type="button" class="secondary" id="cancel-edit">Clear</button><button type="submit" class="primary">Save product</button></div>
+          </form>
+          <div class="product-list-wrap"><div class="list-head"><span>Product</span><span>Price</span><span></span></div><div id="product-list"></div></div>
+        </div>
+      </section>
+      <section class="panel" id="content-panel">
+        <div class="panel-head"><div><p class="kicker">PAGE EDITOR</p><h2>Website copy</h2></div></div>
+        <div class="content-form">
+          <label>Hero title (supports line breaks and emphasis)<textarea id="hero-title" rows="2"></textarea></label>
+          <label>Hero introduction<textarea id="hero-intro" rows="4"></textarea></label>
+          <label>Custom section title (supports line breaks and emphasis)<textarea id="custom-title" rows="2"></textarea></label>
+          <label>Custom section introduction<textarea id="custom-intro" rows="4"></textarea></label>
+        </div>
+      </section>
+      <section class="panel" id="settings-panel">
+        <div class="panel-head"><div><p class="kicker">STORE SETTINGS</p><h2>Business details</h2></div></div>
+        <div class="content-form"><label>Store name<input id="store-name" maxlength="80"></label><label>Custom enquiry email<input id="store-email" type="email" maxlength="254"></label></div>
+      </section>
+    </main>
+    <aside class="preview">
+      <div class="preview-head"><span>LIVE PREVIEW</span><a href="/" target="_blank">Open storefront ↗</a></div>
+      <iframe id="preview-frame" src="/" title="Woo Prints storefront preview"></iframe>
+    </aside>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/builder/script.js"></script>
 </body>
 </html>

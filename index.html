@@ -4,12 +4,12 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Woo Prints — practical, fun and custom 3D printed creations.">
   <title>Woo Prints — Printed for real life</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <div class="topline">MADE LAYER BY LAYER <span>•</span> UK-BASED 3D PRINTING</div>
   <header class="header">
-    <a class="logo" href="#"><span class="logo-icon">WP</span><span id="store-name">WOO PRINTS<small>3D PRINTED GOODS</small></span></a>
+    <a class="logo" href="/"><span class="logo-icon">WP</span><span id="store-name">WOO PRINTS<small>3D PRINTED GOODS</small></span></a>
     <nav><a href="#shop">Shop</a><a href="#custom">Custom prints</a><a href="#about">About</a><a href="#faq">FAQ</a></nav>
     <button class="bag" id="open-cart">BAG <b id="bag-count">0</b></button>
   </header>
@@ -36,7 +36,7 @@
     <section class="shop section" id="shop">
       <div class="section-top"><div><p class="kicker">THE PRINT SHELF / 001</p><h2>Find your <em>next thing.</em></h2></div><p>Useful objects. Fun designs.<br>Printed with purpose.</p></div>
       <div class="shop-controls"><div class="filters" id="filters"><button class="filter active" data-cat="All">ALL PRINTS</button><button class="filter" data-cat="Desk">DESK</button><button class="filter" data-cat="Home">HOME</button><button class="filter" data-cat="Gadgets">GADGETS</button><button class="filter" data-cat="Gifts">GIFTS</button></div><input id="search" type="search" placeholder="Search prints..." aria-label="Search prints"></div>
-      <div class="products" id="products"></div>
+      <div class="products" id="products" aria-live="polite"></div>
     </section>
     <section class="custom" id="custom">
       <div class="custom-art"><div class="custom-shape shape-one"></div><div class="custom-shape shape-two"></div><div class="custom-shape shape-three"></div><span>YOUR<br>IDEA<br>HERE<span class="star">✳</span></span></div>
@@ -45,8 +45,9 @@
     <section class="steps section" id="about"><div class="section-top"><div><p class="kicker">HOW IT'S MADE</p><h2>From screen to <em>thing.</em></h2></div><p>Every print starts with an idea<br>and ends in your hands.</p></div><div class="step-grid"><article><b>01</b><div class="step-icon">⌘</div><h3>Pick a design</h3><p>Find something in the shop or send us your own idea.</p></article><article><b>02</b><div class="step-icon">▤</div><h3>Printed in layers</h3><p>Your item is made using 3D printing, layer by layer.</p></article><article><b>03</b><div class="step-icon">↗</div><h3>Ready for you</h3><p>We check the finish and get your order ready to go.</p></article></div></section>
     <section class="faq section" id="faq"><p class="kicker">GOOD TO KNOW</p><h2>A few quick <em>answers.</em></h2><details><summary>What are your products made from?</summary><p>Products can be printed in materials such as PLA or PETG. The material used will be listed on each product once you configure your catalogue.</p></details><details><summary>Can I request a different colour?</summary><p>Often, yes. Colour options depend on the design and available filament. Send a custom enquiry before ordering.</p></details><details><summary>Can you print my own design?</summary><p>Yes, custom projects can be discussed. Send a description and, if available, an STL or 3MF file.</p></details><details><summary>How long will my order take?</summary><p>Production and delivery times need to be confirmed by the shop owner before checkout is enabled.</p></details></section>
   </main>
-  <footer><a class="logo" href="#"><span class="logo-icon">WP</span><span id="footer-store-name">WOO PRINTS<small>3D PRINTED GOODS</small></span></a><p>Good ideas, made tangible.</p><small>© <span id="year"></span> <span id="footer-store-copy">Woo Prints</span>. Demo storefront.</small></footer>
+  <footer><a class="logo" href="/"><span class="logo-icon">WP</span><span id="footer-store-name">WOO PRINTS<small>3D PRINTED GOODS</small></span></a><p>Good ideas, made tangible.</p><small>© <span id="year"></span> <span id="footer-store-copy">Woo Prints</span>. Demo storefront.</small></footer>
   <div class="shade" id="shade"></div><aside class="drawer" id="drawer"><div class="drawer-head"><h2>Your bag <small id="drawer-count">0 items</small></h2><button id="close-cart" aria-label="Close cart">×</button></div><div id="cart-lines" class="cart-lines"></div><div class="drawer-foot"><div class="total"><span>Subtotal</span><b id="total">£0.00</b></div><p>Delivery calculated separately.</p><button class="btn primary full" id="checkout">CHECKOUT ↗</button><small>Demo shop: checkout is not connected to payments.</small></div></aside>
-  <div class="toast" id="toast"></div>
-  <script src="script.js"></script>
-</body></html>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/script.js"></script>
+</body>
+</html>
