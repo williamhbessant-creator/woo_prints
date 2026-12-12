@@ -1,3 +1,7 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const config=window.WOO_PRINTS_SUPABASE;
+const supabase=config?createClient(config.url,config.publishableKey):null;
 const defaults=[
   {id:1,name:"Hex Desk Organiser",cat:"Desk",price:12,emoji:"🗂️",bg:"#d9e5c9",tag:"BESTSELLER",desc:"Tidy up your setup"},
   {id:2,name:"Cable Tidy Clips (4 pack)",cat:"Desk",price:5,emoji:"🔗",bg:"#e5d8c8",tag:"",desc:"Keep cables under control"},
@@ -19,12 +23,6 @@ const defaultSite={
 let products=[],site={};
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
-async function api(url,options){
-  const response=await fetch(url,options);
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(result.error||"Request failed. Please try again.");
-  return result;
-}
 function setToast(message,isError=false){
   const toast=$("toast");toast.textContent=message;toast.classList.toggle("error",isError);toast.classList.add("show");
   clearTimeout(setToast.timer);setToast.timer=setTimeout(()=>toast.classList.remove("show"),3500);
@@ -38,9 +36,12 @@ async function showAdmin(){
   await loadStore();
 }
 async function loadStore(){
-  const data=await api("/api/store");products=data.products;site=data.site;
-  renderProducts();loadSite();
-  $("preview-frame").src="/?preview="+Date.now();
+  const {data:productRows,error:productsError}=await supabase.from("store_products").select("*").order("sort_order");
+  if(productsError)throw productsError;
+  const {data:contentRow,error:contentError}=await supabase.from("store_content").select("content").eq("id",1).single();
+  if(contentError)throw contentError;
+  products=productRows.map(row=>({id:row.id,name:row.name,cat:row.category,price:Number(row.price),emoji:row.emoji,bg:row.background,tag:row.badge,desc:row.description}));
+  site=contentRow.content;renderProducts();loadSite();$("preview-frame").src="/?preview="+Date.now();
 }
 function renderProducts(){
   $("product-list").innerHTML=products.length?products.map(p=>`<div class="product-row"><div><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(p.cat)}</small></div><b>£${Number(p.price).toFixed(2)}</b><div class="product-row-actions"><button data-edit="${p.id}">Edit</button><button data-delete="${p.id}">Delete</button></div></div>`).join(""):'<p class="empty">No products yet.</p>';
@@ -59,8 +60,10 @@ function collectSite(){
     storeName:$("store-name").value,storeEmail:$("store-email").value};
 }
 async function publish(showSuccess=true){
+  if(!supabase)throw new Error("Supabase isn’t configured. Check the Render environment variables.");
   const publishedSite=collectSite();
-  await api("/api/publish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({products,site:publishedSite})});
+  const {error}=await supabase.rpc("publish_store",{p_products:products,p_content:publishedSite});
+  if(error)throw new Error(error.message);
   site=publishedSite;$("preview-frame").src="/?preview="+Date.now();
   if(showSuccess)setToast("Changes published for all visitors.");
 }
@@ -70,16 +73,21 @@ document.querySelectorAll(".nav[data-panel]").forEach(button=>button.addEventLis
   $(button.dataset.panel+"-panel").classList.add("active");$("page-heading").textContent=button.textContent;
 }));
 $("login-form").addEventListener("submit",async event=>{
-  event.preventDefault();const button=event.currentTarget.querySelector("button[type=submit]");button.disabled=true;
+  event.preventDefault();
+  if(!supabase){showLogin("Supabase URL or publishable key is missing.");return}
+  const button=event.currentTarget.querySelector("button[type=submit]");button.disabled=true;
   try{
-    await api("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("password").value})});
-    $("password").value="";$("login-screen").hidden=true;$("app-shell").hidden=false;
-    try{await loadStore()}catch(error){setToast(error.message,true)}
+    const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+    if(error)throw error;
+    $("password").value="";
+    try{await showAdmin()}catch(error){setToast("Signed in, but couldn’t load the shop: "+error.message,true)}
   }catch(error){showLogin(error.message)}
   finally{button.disabled=false}
 });
 $("logout").addEventListener("click",async()=>{
-  try{await api("/api/logout",{method:"POST"});showLogin()}catch(error){setToast(error.message,true)}
+  const {error}=await supabase.auth.signOut();
+  if(error){setToast(error.message,true);return}
+  showLogin();
 });
 $("new-product").onclick=clearForm;$("cancel-edit").onclick=clearForm;
 $("product-form").addEventListener("submit",async event=>{
@@ -113,9 +121,11 @@ $("reset").onclick=async()=>{
   try{await publish()}catch(error){products=previousProducts;site=previousSite;loadSite();renderProducts();setToast(error.message,true)}
 };
 async function initialize(){
+  if(!supabase){showLogin("Supabase URL or publishable key is missing.");return}
   try{
-    const result=await api("/api/auth");
-    if(result.authenticated){try{await showAdmin()}catch(error){setToast(error.message,true)}}
+    const {data,error}=await supabase.auth.getSession();
+    if(error)throw error;
+    if(data.session){try{await showAdmin()}catch(loadError){setToast(loadError.message,true)}}
     else showLogin();
   }catch(error){showLogin(error.message)}
 }

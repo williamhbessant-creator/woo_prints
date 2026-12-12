@@ -13,6 +13,8 @@
       <p class="kicker">STORE ADMIN</p>
       <h1>Sign in</h1>
       <p>Sign in to manage products and publish changes to your shop.</p>
+      <label for="email">Admin email</label>
+      <input id="email" type="email" autocomplete="username" required>
       <label for="password">Admin password</label>
       <input id="password" type="password" autocomplete="current-password" required>
       <button class="primary" type="submit">SIGN IN</button>
@@ -67,6 +69,7 @@
     </aside>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="/builder/script.js"></script>
+  <script src="/api/config.js"></script>
+  <script type="module" src="/builder/script.js"></script>
 </body>
 </html>

@@ -1,10 +1,18 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const config=window.WOO_PRINTS_SUPABASE;
+const supabase=config?createClient(config.url,config.publishableKey):null;
 let products=[],site={},cart=JSON.parse(localStorage.getItem("woo-prints-cart")||"[]"),cat="All";
 const $=id=>document.getElementById(id),money=n=>"£"+Number(n).toFixed(2);
 const escapeHtml=value=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 async function loadStore(){
-  const response=await fetch("/api/store");
-  if(!response.ok)throw new Error("The shop is temporarily unavailable. Please try again later.");
-  const data=await response.json();products=data.products;site=data.site;
+  if(!supabase)throw new Error("Supabase isn’t configured. Ask the shop owner to check the Render environment variables.");
+  const {data:productRows,error:productsError}=await supabase.from("store_products").select("*").order("sort_order");
+  if(productsError)throw productsError;
+  const {data:contentRow,error:contentError}=await supabase.from("store_content").select("content").eq("id",1).single();
+  if(contentError)throw contentError;
+  products=productRows.map(row=>({id:row.id,name:row.name,cat:row.category,price:Number(row.price),emoji:row.emoji,bg:row.background,tag:row.badge,desc:row.description}));
+  site=contentRow.content;
   $("hero-title").innerHTML=site.heroTitle;$("hero-intro").textContent=site.heroIntro;
   $("custom-title").innerHTML=site.customTitle;$("custom-intro").textContent=site.customIntro;
   const [emailName,emailDomain]=site.storeEmail.split("@");
