@@ -54,7 +54,7 @@ begin
     raise exception 'Invalid store data';
   end if;
 
-  delete from public.store_products;
+  delete from public.store_products where id is not null;
 
   for item, item_order in
     select value, (ordinality - 1)::integer
