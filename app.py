@@ -1,13 +1,16 @@
-import json
+from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 import hmac
+import json
 import logging
 import os
 from pathlib import Path
 import secrets
-from datetime import timedelta
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+import stripe
 from flask import Flask, Response, jsonify, request, send_from_directory, session
 
 
@@ -56,16 +59,19 @@ def public_config():
 def health():
     project_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
     publishable_key = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip()
+    public_base_url = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
     required_settings = (
         project_url,
         publishable_key,
         os.environ.get("SUPABASE_SECRET_KEY", "").strip(),
         os.environ.get("ADMIN_PASSWORD", ""),
         app.secret_key,
+        os.environ.get("STRIPE_SECRET_KEY", "").strip(),
+        public_base_url,
     )
     if not all(required_settings):
-        app.logger.error("One or more required Supabase or admin settings are missing.")
-        return jsonify(error="Supabase or admin configuration is missing."), 503
+        app.logger.error("One or more required Supabase, Stripe, or admin settings are missing.")
+        return jsonify(error="Supabase, Stripe, or admin configuration is missing."), 503
     try:
         request = Request(
             f"{project_url}/rest/v1/store_products?select=id&limit=1",
@@ -81,6 +87,142 @@ def health():
     except (URLError, TimeoutError, ValueError):
         app.logger.exception("Could not reach Supabase.")
     return jsonify(error="Supabase is unavailable or its setup SQL has not been run."), 503
+
+
+@app.post("/api/checkout/session")
+def create_checkout_session():
+    stripe_secret_key = os.environ.get("STRIPE_SECRET_KEY", "").strip()
+    public_base_url = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    project_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    publishable_key = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip()
+    if not stripe_secret_key or not public_base_url or not project_url or not publishable_key:
+        app.logger.error("Stripe or Supabase checkout settings are missing.")
+        return jsonify(error="Checkout is not configured yet."), 503
+    try:
+        base_url = urlsplit(public_base_url)
+    except ValueError:
+        base_url = None
+    local_http = (
+        base_url is not None
+        and base_url.scheme == "http"
+        and base_url.hostname in {"localhost", "127.0.0.1"}
+    )
+    if base_url is None or not base_url.netloc or (base_url.scheme != "https" and not local_http):
+        app.logger.error("PUBLIC_BASE_URL must use HTTPS, except for local development.")
+        return jsonify(error="Checkout return URL must use HTTPS."), 503
+
+    payload = request.get_json(silent=True)
+    cart_items = payload.get("cart") if isinstance(payload, dict) else None
+    if not isinstance(cart_items, list) or not cart_items or len(cart_items) > 50:
+        return jsonify(error="Your bag is empty or invalid."), 400
+
+    quantities = {}
+    for item in cart_items:
+        if not isinstance(item, dict):
+            return jsonify(error="Your bag contains an invalid item."), 400
+        product_id = item.get("id")
+        quantity = item.get("quantity")
+        if type(product_id) is not int or product_id <= 0 or type(quantity) is not int or quantity < 1:
+            return jsonify(error="Your bag contains an invalid item."), 400
+        quantities[product_id] = quantities.get(product_id, 0) + quantity
+        if quantities[product_id] > 99:
+            return jsonify(error="Maximum quantity per product is 99."), 400
+
+    catalog_request = Request(
+        f"{project_url}/rest/v1/store_products?select=id,name,description,price",
+        headers={
+            "apikey": publishable_key,
+            "Authorization": f"Bearer {publishable_key}",
+        },
+    )
+    try:
+        with urlopen(catalog_request, timeout=8) as response:
+            catalog = json.loads(response.read().decode("utf-8"))
+    except HTTPError as error:
+        app.logger.error("Supabase checkout catalogue request returned HTTP %s.", error.code)
+        return jsonify(error="Could not verify product prices. Please try again."), 502
+    except (URLError, TimeoutError, ValueError):
+        app.logger.exception("Could not load product prices for checkout.")
+        return jsonify(error="Could not verify product prices. Please try again."), 502
+    if not isinstance(catalog, list):
+        app.logger.error("Supabase returned an invalid product catalogue for checkout.")
+        return jsonify(error="Could not verify product prices. Please try again."), 502
+
+    products_by_id = {
+        row["id"]: row
+        for row in catalog
+        if isinstance(row, dict) and type(row.get("id")) is int
+    }
+    line_items = []
+    for product_id, quantity in quantities.items():
+        product = products_by_id.get(product_id)
+        if product is None:
+            return jsonify(error="A product in your bag is no longer available. Refresh the shop and try again."), 400
+        try:
+            price = Decimal(str(product["price"]))
+        except (KeyError, InvalidOperation, ValueError):
+            app.logger.error("Product %s has an invalid price in Supabase.", product_id)
+            return jsonify(error="A product has an invalid price. Please contact the shop."), 502
+        if not price.is_finite() or price <= 0:
+            return jsonify(error="A product in your bag cannot be purchased. Please contact the shop."), 400
+
+        product_data = {"name": str(product["name"])}
+        description = product.get("description")
+        if isinstance(description, str) and description:
+            product_data["description"] = description
+        line_items.append(
+            {
+                "price_data": {
+                    "currency": "gbp",
+                    "unit_amount": int(price * 100),
+                    "product_data": product_data,
+                },
+                "quantity": quantity,
+            }
+        )
+
+    stripe.api_key = stripe_secret_key
+    try:
+        checkout_session = stripe.checkout.Session.create(
+            mode="payment",
+            payment_method_types=["card"],
+            line_items=line_items,
+            shipping_address_collection={"allowed_countries": ["GB"]},
+            shipping_options=[
+                {
+                    "shipping_rate_data": {
+                        "type": "fixed_amount",
+                        "fixed_amount": {"amount": 200, "currency": "gbp"},
+                        "display_name": "UK delivery",
+                    }
+                }
+            ],
+            success_url=f"{public_base_url}/?checkout=success&session_id={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{public_base_url}/?checkout=cancelled",
+        )
+    except stripe.StripeError as error:
+        app.logger.error("Stripe Checkout session creation failed: %s", error)
+        return jsonify(error="Stripe could not start checkout. Please try again."), 502
+    return jsonify(url=checkout_session.url)
+
+
+@app.get("/api/checkout/session/<session_id>")
+def checkout_session_status(session_id):
+    stripe_secret_key = os.environ.get("STRIPE_SECRET_KEY", "").strip()
+    if not stripe_secret_key:
+        return jsonify(error="Checkout is not configured yet."), 503
+    if not session_id.startswith("cs_") or len(session_id) > 255:
+        return jsonify(error="Invalid checkout session."), 400
+    stripe.api_key = stripe_secret_key
+    try:
+        checkout_session = stripe.checkout.Session.retrieve(session_id)
+    except stripe.StripeError as error:
+        app.logger.error("Could not verify Stripe Checkout session: %s", error)
+        return jsonify(error="Could not verify your payment."), 502
+    return jsonify(
+        paid=checkout_session.payment_status == "paid",
+        status=checkout_session.status,
+    )
 
 
 def admin_is_authenticated():

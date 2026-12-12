@@ -6,6 +6,7 @@ Woo Prints serves a product storefront and a password-protected editor. Supabase
 
 1. Run `supabase/setup.sql` in the Supabase SQL Editor. It creates the tables, demo products, public read policies, and server-only publishing function. No Auth user or UUID replacement is needed.
 2. In **Project Settings → API**, copy the project URL, the **Publishable key**, and a **Secret key**. If your project only shows a legacy `service_role` key, that can be used as the server secret.
+3. In Stripe, open **Developers → API keys** and copy the **Secret key**. Start with a test key (`sk_test_...`); activate your Stripe account before switching to a live key.
 
 ## Deploy on Render
 
@@ -17,8 +18,14 @@ In the Render service's **Environment** settings, add:
 - `ADMIN_PASSWORD` — the password used to sign in to the editor
 - `SECRET_KEY` — a long random value used to secure admin sessions
 - `SESSION_COOKIE_SECURE` — `true` on Render; the Blueprint configures this automatically
+- `STRIPE_SECRET_KEY` — your Stripe secret key (`sk_test_...` while testing, then `sk_live_...` for real payments)
+- `PUBLIC_BASE_URL` — the public HTTPS address of the shop; the Blueprint defaults to `https://woo-prints.onrender.com`
 
 Remove the old `DATABASE_URL` if it is still set. Set `ADMIN_PASSWORD` to the password you want to use; choose a long, unique password. Never put the Supabase secret/service-role key in browser code or use it as the publishable key.
+
+Stripe Checkout charges in GBP, collects a UK shipping address, and adds £2 UK delivery. Product names and prices are validated against Supabase on the server before checkout starts. Customers are redirected to Stripe Checkout and back to the shop after payment. Payments and customer details appear in the Stripe Dashboard; order fulfillment is manual.
+
+Start with your `sk_test_...` key and a Stripe test card such as `4242 4242 4242 4242` (any future expiry and any CVC). Replace it with your `sk_live_...` key only after testing and activating your Stripe account. Automatic tax calculation and webhook-based order fulfillment are not configured.
 
 Deploy the latest commit. Render serves the storefront at `/` and the password-only editor at `/builder/`.
 
@@ -36,6 +43,8 @@ $env:SUPABASE_SECRET_KEY = "sb_secret_..."
 $env:ADMIN_PASSWORD = "choose-a-long-unique-password"
 $env:SECRET_KEY = "choose-a-long-random-session-secret"
 $env:SESSION_COOKIE_SECURE = "false"
+$env:STRIPE_SECRET_KEY = "sk_test_..."
+$env:PUBLIC_BASE_URL = "http://localhost:10000"
 python app.py
 ```
 

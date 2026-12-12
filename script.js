@@ -40,10 +40,42 @@ function renderCart(){
 function openCart(){$("drawer").classList.add("open");$("shade").classList.add("open")}
 function closeCart(){$("drawer").classList.remove("open");$("shade").classList.remove("open")}
 let timer;function toast(message){$("toast").textContent=message;$("toast").classList.add("show");clearTimeout(timer);timer=setTimeout(()=>$("toast").classList.remove("show"),2500)}
+async function startCheckout(){
+  if(!cart.length){toast("Your bag is empty");return}
+  const button=$("checkout");button.disabled=true;
+  try{
+    const response=await fetch("/api/checkout/session",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({cart:cart.map(item=>({id:item.id,quantity:item.qty}))})
+    });
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||`Checkout failed (${response.status}).`);
+    if(typeof result.url!=="string")throw new Error("Stripe did not return a checkout link.");
+    window.location.assign(result.url);
+  }catch(error){console.error(error);toast(error.message||"Could not start checkout. Please try again.")}
+  finally{button.disabled=false}
+}
+async function handleCheckoutReturn(){
+  const params=new URLSearchParams(window.location.search);
+  const state=params.get("checkout");
+  if(state==="cancelled"){toast("Checkout cancelled. Your bag is still saved.");history.replaceState(null,"",location.pathname+location.hash);return}
+  if(state!=="success")return;
+  const sessionId=params.get("session_id");
+  if(!sessionId){toast("Could not verify the payment. Your bag is still saved.");return}
+  try{
+    const response=await fetch("/api/checkout/session/"+encodeURIComponent(sessionId));
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||"Could not verify the payment.");
+    if(result.paid){
+      cart=[];saveCart();renderCart();toast("Payment received — thank you!");
+      history.replaceState(null,"",location.pathname+location.hash);
+    }else toast("Payment is not confirmed yet. Your bag is still saved.");
+  }catch(error){console.error(error);toast("Could not verify payment. Your bag is still saved.")}
+}
 $("filters").addEventListener("click",event=>{const button=event.target.closest("[data-cat]");if(!button)return;cat=button.dataset.cat;document.querySelectorAll(".filter").forEach(item=>item.classList.toggle("active",item===button));renderProducts()});
 $("products").addEventListener("click",event=>{const button=event.target.closest("[data-add]");if(button)add(Number(button.dataset.add))});
 $("cart-lines").addEventListener("click",event=>{const quantity=event.target.closest("[data-qty]"),remove=event.target.closest("[data-remove]");if(quantity)qty(Number(quantity.dataset.qty),Number(quantity.dataset.delta));if(remove)removeItem(Number(remove.dataset.remove))});
 $("search").addEventListener("input",renderProducts);$("open-cart").onclick=openCart;$("close-cart").onclick=closeCart;$("shade").onclick=closeCart;document.addEventListener("keydown",event=>{if(event.key==="Escape")closeCart()});
-$("checkout").onclick=()=>toast(cart.length?"Demo checkout only — payment setup needed.":"Your bag is empty");
+$("checkout").onclick=startCheckout;
 $("year").textContent=new Date().getFullYear();
-loadStore().catch(error=>{console.error(error);$("products").innerHTML='<p class="empty">Shop is temporarily unavailable. Please refresh to try again.</p>'});
+loadStore().then(handleCheckoutReturn).catch(error=>{console.error(error);$("products").innerHTML='<p class="empty">Shop is temporarily unavailable. Please refresh to try again.</p>'});
