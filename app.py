@@ -166,8 +166,29 @@ def admin_publish():
         with urlopen(publish_request, timeout=15):
             return jsonify(status="ok")
     except HTTPError as error:
-        app.logger.error("Supabase publish request returned HTTP %s.", error.code)
-        return jsonify(error=f"Supabase rejected the changes (HTTP {error.code})."), 502
+        try:
+            parsed_error = json.loads(error.read().decode("utf-8"))
+            upstream_error = parsed_error if isinstance(parsed_error, dict) else {}
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            upstream_error = {}
+        error_code = upstream_error.get("code")
+        error_message = upstream_error.get("message")
+        app.logger.error(
+            "Supabase publish request returned HTTP %s (code %s).",
+            error.code,
+            error_code or "unknown",
+        )
+        if not isinstance(error_message, str) or not error_message:
+            error_message = f"Supabase rejected the changes (HTTP {error.code})."
+        elif error_code:
+            error_message = f"{error_message} (code {error_code})"
+        error_details = upstream_error.get("details")
+        if isinstance(error_details, str) and error_details:
+            error_message = f"{error_message} Details: {error_details[:300]}"
+        error_hint = upstream_error.get("hint")
+        if isinstance(error_hint, str) and error_hint:
+            error_message = f"{error_message} Hint: {error_hint[:300]}"
+        return jsonify(error=error_message), 400
     except (URLError, TimeoutError, ValueError):
         app.logger.exception("Could not publish changes to Supabase.")
         return jsonify(error="Could not reach Supabase to publish changes."), 502
