@@ -185,7 +185,7 @@ def create_checkout_session():
     try:
         checkout_session = stripe.checkout.Session.create(
             mode="payment",
-            payment_method_types=["card"],
+            allowed_payment_method_types=["card"],
             line_items=line_items,
             shipping_address_collection={"allowed_countries": ["GB"]},
             shipping_options=[
