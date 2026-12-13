@@ -31,6 +31,7 @@ async function loadOrders(){
   list.textContent="Loading your orders…";
   const {data:orders,error}=await supabase.from("store_orders")
     .select("checkout_session_id,payment_status,amount_total,currency,items,created_at")
+    .eq("user_id",userId)
     .order("created_at",{ascending:false});
   if(currentUser?.id!==userId)return;
   if(error){
@@ -39,6 +40,11 @@ async function loadOrders(){
     return;
   }
   list.replaceChildren();
+  if(!Array.isArray(orders)){
+    console.error("Supabase returned an invalid order history response.");
+    list.textContent="Your order history couldn’t be loaded. Please try again.";
+    return;
+  }
   if(!orders.length){
     list.textContent="No orders yet. Orders placed while signed in appear here after payment is confirmed.";
     return;
