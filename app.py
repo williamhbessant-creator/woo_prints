@@ -333,13 +333,6 @@ def create_checkout_session():
     try:
         checkout_session = stripe.checkout.Session.create(
             mode="payment",
-            ui_mode="hosted_page",
-            billing_address_collection="auto",
-            phone_number_collection={"enabled": False},
-            automatic_tax={"enabled": False},
-            allow_promotion_codes=True,
-            submit_type="auto",
-            origin_context="web",
             allowed_payment_method_types=["card"],
             line_items=line_items,
             shipping_address_collection={"allowed_countries": ["GB"]},
