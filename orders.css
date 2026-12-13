@@ -2,7 +2,10 @@
 .order-history{margin:18px 0}
 .order-history-head,.order-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .order-history-head h3{margin:0;font:600 16px 'Space Grotesk'}
-.order-history-head button{border:0;background:none;text-decoration:underline;font:11px 'DM Sans';cursor:pointer}
+.order-history-head button{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);padding:8px 13px;font:10px 'DM Mono';letter-spacing:.04em;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.order-history-head button:hover{background:var(--lime);border-color:var(--lime)}
+.order-history-head button:active{transform:translateY(1px)}
+.order-history-head button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .order-card{border-top:1px solid var(--line);padding:13px 0}
 .order-card-heading{font-size:12px}
 .order-card>p,.order-card ul{margin:7px 0 0;font-size:11px;line-height:1.6;color:var(--muted)}
