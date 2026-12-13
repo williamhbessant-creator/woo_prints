@@ -1,6 +1,6 @@
 # Woo Prints
 
-Woo Prints serves a product storefront and a password-protected editor. Supabase stores the shared catalogue and page content. The editor password and Supabase secret key are used only by the Flask server; neither is sent to the browser.
+Woo Prints serves a product storefront, an OpenAI-powered shopping assistant, and a password-protected editor. Supabase stores the shared catalogue and page content. The editor password, Supabase secret key, and OpenAI key are used only by the Flask server; none are sent to the browser.
 
 ## Configure Supabase
 
@@ -20,6 +20,7 @@ In the Render service's **Environment** settings, add:
 - `SESSION_COOKIE_SECURE` — `true` on Render; the Blueprint configures this automatically
 - `STRIPE_SECRET_KEY` — your Stripe secret key (`sk_test_...` while testing, then `sk_live_...` for real payments)
 - `PUBLIC_BASE_URL` — the public HTTPS address of the shop; the Blueprint defaults to `https://woo-prints.onrender.com`
+- `OPENAI_API_KEY` — your OpenAI API key; keep it private in Render
 
 Remove the old `DATABASE_URL` if it is still set. Set `ADMIN_PASSWORD` to the password you want to use; choose a long, unique password. Never put the Supabase secret/service-role key in browser code or use it as the publishable key.
 
@@ -28,6 +29,8 @@ Stripe Checkout charges in GBP, collects a UK shipping address, and adds £2 UK 
 Product photos can be uploaded from the editor as JPEG, PNG, or WebP files up to 5 MB. They are stored in the public Supabase Storage bucket; uploads are handled by the server using the private Supabase secret key. Only upload product photos, not private images. Existing products show a photo placeholder until you edit each product and upload its photo.
 
 FAQ questions and answers can be changed, added, or removed in **Builder → Page content → Frequently asked questions**, then published with **Save & publish**.
+
+The floating AI shopping assistant answers from the live product catalogue and FAQs. It cannot look up orders or payments. Chat messages are sent to OpenAI and are not stored by this app; set an API usage budget in your OpenAI account to control costs.
 
 Start with your `sk_test_...` key and a Stripe test card such as `4242 4242 4242 4242` (any future expiry and any CVC). Replace it with your `sk_live_...` key only after testing and activating your Stripe account. Automatic tax calculation and webhook-based order fulfillment are not configured.
 
@@ -49,6 +52,7 @@ $env:SECRET_KEY = "choose-a-long-random-session-secret"
 $env:SESSION_COOKIE_SECURE = "false"
 $env:STRIPE_SECRET_KEY = "sk_test_..."
 $env:PUBLIC_BASE_URL = "http://localhost:10000"
+$env:OPENAI_API_KEY = "your-openai-api-key"
 python app.py
 ```
 
