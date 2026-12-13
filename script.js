@@ -11,6 +11,75 @@ const defaultFaq=[
 let products=[],site={},cart=JSON.parse(localStorage.getItem("woo-prints-cart")||"[]"),cat="All";
 const $=id=>document.getElementById(id),money=n=>"£"+Number(n).toFixed(2);
 const escapeHtml=value=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+let currentUser=null;
+function showAccountForm(name){
+  ["signin","signup","reset","update-password"].forEach(form=>$(`${form}-form`).hidden=form!==name);
+  $("account-signout").hidden=name!=="signedin";
+  $("account-email").hidden=name!=="signedin";
+  $("account-title").textContent=name==="signup"?"Create an account":name==="reset"?"Reset your password":name==="update-password"?"Choose a new password":"Your account";
+  $("account-email").textContent=currentUser?.email||"";
+  $("account-message").textContent="";
+  if(!$("account-dialog").open)$("account-dialog").showModal();
+}
+function setAccountMessage(message){$("account-message").textContent=message}
+function handleAuthSubmit(formName,action){
+  $(`${formName}-form`).addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!supabase){setAccountMessage("Accounts aren’t configured yet. Please try again later.");return}
+    const form=event.currentTarget,button=form.querySelector('button[type="submit"]');
+    button.disabled=true;
+    try{await action(form)}
+    catch(error){console.error(error);setAccountMessage(error.message||"Something went wrong. Please try again.")}
+    finally{button.disabled=false}
+  });
+}
+if(supabase){
+  supabase.auth.onAuthStateChange((event,session)=>{
+    currentUser=session?.user||null;
+    $("account-button").textContent=currentUser?"ACCOUNT":"SIGN IN";
+    $("account-button").setAttribute("aria-label",currentUser?`Account for ${currentUser.email}`:"Sign in or create an account");
+    if(event==="PASSWORD_RECOVERY")showAccountForm("update-password");
+  });
+}
+$("account-button").addEventListener("click",()=>showAccountForm(currentUser?"signedin":"signin"));
+$("account-close").addEventListener("click",()=>$("account-dialog").close());
+$("account-dialog").addEventListener("click",event=>{if(event.target===$("account-dialog"))$("account-dialog").close()});
+$("account-dialog").addEventListener("click",event=>{
+  const link=event.target.closest("[data-account-form]");
+  if(link)showAccountForm(link.dataset.accountForm);
+});
+handleAuthSubmit("signin",async form=>{
+  const {error}=await supabase.auth.signInWithPassword({email:form.elements["signin-email"].value,password:form.elements["signin-password"].value});
+  if(error)throw error;
+  $("account-dialog").close();toast("You’re signed in");
+});
+handleAuthSubmit("signup",async form=>{
+  const {data,error}=await supabase.auth.signUp({
+    email:form.elements["signup-email"].value,
+    password:form.elements["signup-password"].value,
+    options:{emailRedirectTo:window.location.origin+"/"}
+  });
+  if(error)throw error;
+  if(data.session){$("account-dialog").close();toast("Your account is ready")}
+  else setAccountMessage("Check your email for a confirmation link to finish creating your account.");
+});
+handleAuthSubmit("reset",async form=>{
+  const {error}=await supabase.auth.resetPasswordForEmail(form.elements["reset-email"].value,{redirectTo:window.location.origin+"/"});
+  if(error)throw error;
+  setAccountMessage("If an account exists for that email, a password reset link is on its way.");
+});
+handleAuthSubmit("update-password",async form=>{
+  const {error}=await supabase.auth.updateUser({password:form.elements["new-password"].value});
+  if(error)throw error;
+  showAccountForm("signedin");setAccountMessage("Your password has been updated.");
+});
+$("account-signout").addEventListener("click",async()=>{
+  try{
+    const {error}=await supabase.auth.signOut();
+    if(error)throw error;
+    $("account-dialog").close();toast("You’re signed out");
+  }catch(error){console.error(error);setAccountMessage(error.message||"Could not sign out. Please try again.")}
+});
 async function loadStore(){
   if(!supabase)throw new Error("Supabase isn’t configured. Ask the shop owner to check the Render environment variables.");
   const {data:productRows,error:productsError}=await supabase.from("store_products").select("*").order("sort_order");

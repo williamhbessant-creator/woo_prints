@@ -14,7 +14,7 @@
   <header class="header">
     <a class="logo" href="/"><span class="logo-icon">WP</span><span id="store-name">WOO PRINTS<small>3D PRINTED GOODS</small></span></a>
     <nav><a href="#shop">Shop</a><a href="#custom">Custom prints</a><a href="#about">About</a><a href="#faq">FAQ</a></nav>
-    <button class="bag" id="open-cart">BAG <b id="bag-count">0</b></button>
+    <div class="header-actions"><button class="account-button" id="account-button" type="button">SIGN IN</button><button class="bag" id="open-cart">BAG <b id="bag-count">0</b></button></div>
   </header>
   <main>
     <section class="hero">
@@ -49,6 +49,35 @@
     <section class="faq section" id="faq"><p class="kicker">GOOD TO KNOW</p><h2>A few quick <em>answers.</em></h2><div id="faq-items"></div></section>
   </main>
   <footer><a class="logo" href="/"><span class="logo-icon">WP</span><span id="footer-store-name">WOO PRINTS<small>3D PRINTED GOODS</small></span></a><p>Good ideas, made tangible.</p><small>© <span id="year"></span> <span id="footer-store-copy">Woo Prints</span>. Made to order in the UK.</small></footer>
+  <dialog class="account-dialog" id="account-dialog" aria-labelledby="account-title">
+    <div class="account-dialog-head"><h2 id="account-title">Your account</h2><button id="account-close" type="button" aria-label="Close account dialog">×</button></div>
+    <p class="account-email" id="account-email" hidden></p>
+    <form id="signin-form">
+      <label for="signin-email">Email address</label><input id="signin-email" type="email" autocomplete="email" required>
+      <label for="signin-password">Password</label><input id="signin-password" type="password" autocomplete="current-password" required>
+      <button class="btn primary full" type="submit">SIGN IN</button>
+      <div class="account-links"><button type="button" data-account-form="signup">Create an account</button><button type="button" data-account-form="reset">Forgot password?</button></div>
+    </form>
+    <form id="signup-form" hidden>
+      <label for="signup-email">Email address</label><input id="signup-email" type="email" autocomplete="email" required>
+      <label for="signup-password">Password</label><input id="signup-password" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="btn primary full" type="submit">CREATE ACCOUNT</button>
+      <div class="account-links"><button type="button" data-account-form="signin">Already have an account? Sign in</button></div>
+    </form>
+    <form id="reset-form" hidden>
+      <p>Enter your email and we’ll send you a password reset link.</p>
+      <label for="reset-email">Email address</label><input id="reset-email" type="email" autocomplete="email" required>
+      <button class="btn primary full" type="submit">SEND RESET LINK</button>
+      <div class="account-links"><button type="button" data-account-form="signin">Back to sign in</button></div>
+    </form>
+    <form id="update-password-form" hidden>
+      <p>Choose a new password for your account.</p>
+      <label for="new-password">New password</label><input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="btn primary full" type="submit">UPDATE PASSWORD</button>
+    </form>
+    <button class="btn primary full account-signout" id="account-signout" type="button" hidden>SIGN OUT</button>
+    <p class="account-message" id="account-message" role="status" aria-live="polite"></p>
+  </dialog>
   <div class="shade" id="shade"></div><aside class="drawer" id="drawer"><div class="drawer-head"><h2>Your bag <small id="drawer-count">0 items</small></h2><button id="close-cart" aria-label="Close cart">×</button></div><div id="cart-lines" class="cart-lines"></div><div class="drawer-foot"><div class="total"><span>Subtotal</span><b id="total">£0.00</b></div><p>£2.00 UK delivery is added at checkout.</p><button class="btn primary full" id="checkout">SECURE CHECKOUT ↗</button><small>Payments are securely processed by Stripe.</small></div></aside>
   <div class="toast" id="toast" role="status"></div>
   <section class="ai-chat-widget" aria-label="Woo Prints AI assistant">

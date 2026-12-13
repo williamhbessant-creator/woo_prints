@@ -8,6 +8,10 @@ Woo Prints serves a product storefront, an OpenAI-powered shopping assistant, an
 2. In **Project Settings → API**, copy the project URL, the **Publishable key**, and a **Secret key**. If your project only shows a legacy `service_role` key, that can be used as the server secret.
 3. In Stripe, open **Developers → API keys** and copy the **Secret key**. Start with a test key (`sk_test_...`); activate your Stripe account before switching to a live key.
 
+## Customer accounts
+
+The storefront supports optional customer accounts using Supabase Auth email/password sign-up. Customers can sign in, sign out, and reset their password; guest checkout remains available. In Supabase, enable the **Email** sign-in provider and add your storefront origin (for example `https://your-shop.onrender.com`) and local origin (`http://localhost:10000`) under **Authentication → URL Configuration → Redirect URLs**. Email confirmation and password reset links return to the storefront. If confirmation emails are enabled, customers must confirm their address before signing in.
+
 ## Deploy on Render
 
 In the Render service's **Environment** settings, add:
