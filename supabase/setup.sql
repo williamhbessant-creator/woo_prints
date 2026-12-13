@@ -71,8 +71,6 @@ begin
     raise exception 'Invalid store data';
   end if;
 
-  delete from public.store_products where id is not null;
-
   for item, item_order in
     select value, (ordinality - 1)::integer
     from jsonb_array_elements(p_products) with ordinality as products(value, ordinality)
@@ -82,8 +80,26 @@ begin
     values
       ((item->>'id')::bigint, item->>'name', item->>'cat', (item->>'price')::numeric,
        coalesce(item->>'emoji', ''), item->>'bg', coalesce(item->>'tag', ''), item->>'desc',
-       item_order, coalesce(item->>'imageUrl', ''));
+       item_order, coalesce(item->>'imageUrl', ''))
+    on conflict (id) do update set
+      name = excluded.name,
+      category = excluded.category,
+      price = excluded.price,
+      emoji = excluded.emoji,
+      background = excluded.background,
+      badge = excluded.badge,
+      description = excluded.description,
+      sort_order = excluded.sort_order,
+      image_url = excluded.image_url;
   end loop;
+
+  delete from public.store_products
+  where id is not null
+    and not exists (
+      select 1
+      from jsonb_array_elements(p_products) as product(value)
+      where (value->>'id')::bigint = public.store_products.id
+    );
 
   insert into public.store_content (id, content)
   values (1, p_content)
@@ -94,19 +110,6 @@ $$;
 revoke all on function public.publish_store(jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.publish_store(jsonb, jsonb) to service_role;
 
-insert into public.store_products
-  (id, name, category, price, emoji, background, badge, description, sort_order)
-values
-  (1, 'Hex Desk Organiser', 'Desk', 12, '🗂️', '#d9e5c9', 'BESTSELLER', 'Tidy up your setup', 0),
-  (2, 'Cable Tidy Clips (4 pack)', 'Desk', 5, '🔗', '#e5d8c8', '', 'Keep cables under control', 1),
-  (3, 'Mini Plant Pot', 'Home', 8, '🪴', '#d7e3d5', '', 'A home for tiny plants', 2),
-  (4, 'Articulated Flexi Lizard', 'Gifts', 9, '🦎', '#dce3b9', 'POPULAR', 'A fun flexible desk buddy', 3),
-  (5, 'Headphone Stand', 'Desk', 16, '🎧', '#d8d9e8', 'NEW', 'Give your headphones a home', 4),
-  (6, 'Phone Stand', 'Gadgets', 7, '📱', '#e8d9c9', '', 'A handy viewing angle', 5),
-  (7, 'Geometric Tea Light Holder', 'Home', 11, '🏮', '#e9d6c7', '', 'A little shape and glow', 6),
-  (8, 'Custom Name Keyring', 'Gifts', 6, '🔑', '#d4e2e5', 'CUSTOM', 'Add a name or short word', 7)
-on conflict (id) do nothing;
-
 insert into public.store_content (id, content)
 values (
   1,
@@ -116,7 +119,13 @@ values (
     "customTitle": "Dream it.<br><em>We''ll print it.</em>",
     "customIntro": "Need a special size, a name added, a replacement part or something completely original? Tell us what you have in mind and we''ll see what we can make.",
     "storeName": "Woo Prints",
-    "storeEmail": "hello@woo-prints.example"
+    "storeEmail": "hello@woo-prints.example",
+    "faq": [
+      {"question": "What are your products made from?", "answer": "Products can be printed in materials such as PLA or PETG. The material used will be listed on each product once you configure your catalogue."},
+      {"question": "Can I request a different colour?", "answer": "Often, yes. Colour options depend on the design and available filament. Send a custom enquiry before ordering."},
+      {"question": "Can you print my own design?", "answer": "Yes, custom projects can be discussed. Send a description and, if available, an STL or 3MF file."},
+      {"question": "How long will my order take?", "answer": "Production time varies by item. Contact us before ordering if you need a delivery estimate."}
+    ]
   }'::jsonb
 )
 on conflict (id) do nothing;

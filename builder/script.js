@@ -13,13 +13,20 @@ const defaults=[
   {id:7,name:"Geometric Tea Light Holder",cat:"Home",price:11,imageUrl:"",bg:"#e9d6c7",tag:"",desc:"A little shape and glow"},
   {id:8,name:"Custom Name Keyring",cat:"Gifts",price:6,imageUrl:"",bg:"#d4e2e5",tag:"CUSTOM",desc:"Add a name or short word"}
 ];
+const defaultFaq=[
+  {question:"What are your products made from?",answer:"Products can be printed in materials such as PLA or PETG. The material used will be listed on each product once you configure your catalogue."},
+  {question:"Can I request a different colour?",answer:"Often, yes. Colour options depend on the design and available filament. Send a custom enquiry before ordering."},
+  {question:"Can you print my own design?",answer:"Yes, custom projects can be discussed. Send a description and, if available, an STL or 3MF file."},
+  {question:"How long will my order take?",answer:"Production time varies by item. Contact us before ordering if you need a delivery estimate."}
+];
 const defaultSite={
   heroTitle:"Ideas made<br> <em>real.</em>",
   heroIntro:"Discover clever little creations, desk upgrades, organisers and unique 3D printed gifts. Made one layer at a time.",
   customTitle:"Dream it.<br><em>We'll print it.</em>",
   customIntro:"Need a special size, a name added, a replacement part or something completely original? Tell us what you have in mind and we'll see what we can make.",
   storeName:"Woo Prints",
-  storeEmail:"hello@woo-prints.example"
+  storeEmail:"hello@woo-prints.example",
+  faq:defaultFaq
 };
 let products=[],site={};
 const $=id=>document.getElementById(id);
@@ -49,7 +56,8 @@ async function loadStore(){
   const {data:contentRow,error:contentError}=await supabase.from("store_content").select("content").eq("id",1).single();
   if(contentError)throw contentError;
   products=productRows.map(row=>({id:row.id,name:row.name,cat:row.category,price:Number(row.price),imageUrl:row.image_url,bg:row.background,tag:row.badge,desc:row.description}));
-  site=contentRow.content;renderProducts();loadSite();$("preview-frame").src="/?preview="+Date.now();
+  site={...contentRow.content,faq:Array.isArray(contentRow.content.faq)?contentRow.content.faq:defaultFaq};
+  renderProducts();loadSite();$("preview-frame").src="/?preview="+Date.now();
 }
 function renderProducts(){
   $("product-list").innerHTML=products.length?products.map(p=>`<div class="product-row"><div><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(p.cat)}</small></div><b>£${Number(p.price).toFixed(2)}</b><div class="product-row-actions"><button data-edit="${p.id}">Edit</button><button data-delete="${p.id}">Delete</button></div></div>`).join(""):'<p class="empty">No products yet.</p>';
@@ -69,11 +77,27 @@ function loadSite(){
   $("hero-title").value=site.heroTitle;$("hero-intro").value=site.heroIntro;
   $("custom-title").value=site.customTitle;$("custom-intro").value=site.customIntro;
   $("store-name").value=site.storeName;$("store-email").value=site.storeEmail;
+  renderFaqEditor(site.faq);
+}
+function collectFaqEditor(){
+  return Array.from($("faq-editor-list").querySelectorAll(".faq-editor-row"),row=>({
+    question:row.querySelector("[data-faq-question]").value.trim(),
+    answer:row.querySelector("[data-faq-answer]").value.trim()
+  }));
+}
+function renderFaqEditor(faq){
+  $("faq-editor-list").innerHTML=faq.map((item,index)=>`<div class="faq-editor-row">
+    <div class="faq-editor-row-head"><strong>QUESTION ${index+1}</strong><button type="button" data-remove-faq="${index}">Remove</button></div>
+    <label>Question<input data-faq-question maxlength="140" required value="${escapeHtml(item.question)}"></label>
+    <label>Answer<textarea data-faq-answer rows="3" maxlength="800" required>${escapeHtml(item.answer)}</textarea></label>
+  </div>`).join("");
 }
 function collectSite(){
+  const faq=collectFaqEditor();
+  if(faq.some(item=>!item.question||!item.answer))throw new Error("Every FAQ needs both a question and an answer.");
   return {heroTitle:$("hero-title").value,heroIntro:$("hero-intro").value,
     customTitle:$("custom-title").value,customIntro:$("custom-intro").value,
-    storeName:$("store-name").value,storeEmail:$("store-email").value};
+    storeName:$("store-name").value,storeEmail:$("store-email").value,faq};
 }
 async function publish(showSuccess=true){
   if(!supabase)throw new Error("Supabase isn’t configured. Check the Render environment variables.");
@@ -114,6 +138,19 @@ $("logout").addEventListener("click",async()=>{
   }catch(error){setToast(error.message,true)}
 });
 $("new-product").onclick=clearForm;$("cancel-edit").onclick=clearForm;
+$("add-faq").onclick=()=>{
+  const faq=collectFaqEditor();
+  if(faq.length>=20){setToast("You can add up to 20 FAQs.",true);return}
+  faq.push({question:"",answer:""});renderFaqEditor(faq);
+  $("faq-editor-list").lastElementChild.querySelector("[data-faq-question]").focus();
+};
+$("faq-editor-list").addEventListener("click",event=>{
+  const button=event.target.closest("[data-remove-faq]");
+  if(!button)return;
+  const faq=collectFaqEditor();
+  faq.splice(Number(button.dataset.removeFaq),1);
+  renderFaqEditor(faq);
+});
 $("product-image").addEventListener("change",()=>{
   const file=$("product-image").files[0];
   if(file)setImagePreview(URL.createObjectURL(file));

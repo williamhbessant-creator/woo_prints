@@ -398,7 +398,7 @@ def admin_upload_image():
 
 @app.get("/<path:asset>")
 def public_asset(asset):
-    if asset not in {"style.css", "photos.css", "script.js", "builder/style.css", "builder/script.js"}:
+    if asset not in {"style.css", "photos.css", "script.js", "builder/style.css", "builder/faq.css", "builder/script.js"}:
         return "Not found", 404
     return send_from_directory(ROOT, asset)
 

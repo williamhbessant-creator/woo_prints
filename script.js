@@ -2,6 +2,12 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const config=window.WOO_PRINTS_SUPABASE;
 const supabase=config?createClient(config.url,config.publishableKey):null;
+const defaultFaq=[
+  {question:"What are your products made from?",answer:"Products can be printed in materials such as PLA or PETG. The material used will be listed on each product once you configure your catalogue."},
+  {question:"Can I request a different colour?",answer:"Often, yes. Colour options depend on the design and available filament. Send a custom enquiry before ordering."},
+  {question:"Can you print my own design?",answer:"Yes, custom projects can be discussed. Send a description and, if available, an STL or 3MF file."},
+  {question:"How long will my order take?",answer:"Production time varies by item. Contact us before ordering if you need a delivery estimate."}
+];
 let products=[],site={},cart=JSON.parse(localStorage.getItem("woo-prints-cart")||"[]"),cat="All";
 const $=id=>document.getElementById(id),money=n=>"£"+Number(n).toFixed(2);
 const escapeHtml=value=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -13,6 +19,7 @@ async function loadStore(){
   if(contentError)throw contentError;
   products=productRows.map(row=>({id:row.id,name:row.name,cat:row.category,price:Number(row.price),imageUrl:row.image_url,bg:row.background,tag:row.badge,desc:row.description}));
   site=contentRow.content;
+  renderFaq(Array.isArray(site.faq)?site.faq:defaultFaq);
   $("hero-title").innerHTML=site.heroTitle;$("hero-intro").textContent=site.heroIntro;
   $("custom-title").innerHTML=site.customTitle;$("custom-intro").textContent=site.customIntro;
   const [emailName,emailDomain]=site.storeEmail.split("@");
@@ -21,6 +28,20 @@ async function loadStore(){
   $("footer-store-name").innerHTML=escapeHtml(site.storeName.toUpperCase())+"<small>3D PRINTED GOODS</small>";
   $("footer-store-copy").textContent=site.storeName;document.title=site.storeName+" — Printed for real life";
   cart=cart.filter(item=>products.some(product=>product.id===item.id));saveCart();renderProducts();renderCart();
+}
+function renderFaq(items){
+  const container=$("faq-items");
+  container.replaceChildren();
+  items.forEach(item=>{
+    if(!item||typeof item.question!=="string"||typeof item.answer!=="string")return;
+    const details=document.createElement("details");
+    const summary=document.createElement("summary");
+    const answer=document.createElement("p");
+    summary.textContent=item.question;
+    answer.textContent=item.answer;
+    details.append(summary,answer);
+    container.append(details);
+  });
 }
 function renderProducts(){
   const query=$("search").value.toLowerCase().trim();

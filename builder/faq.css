@@ -1,0 +1,71 @@
+.faq-editor {
+  border-top: 1px solid #d9dbd3;
+  margin-top: 22px;
+  padding-top: 20px;
+}
+
+.faq-editor-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.faq-editor-heading h3 {
+  margin: 0 0 5px;
+  font: 600 15px "Space Grotesk", sans-serif;
+}
+
+.faq-editor-heading p {
+  margin: 0;
+  color: #777c77;
+  font-size: 11px;
+}
+
+.faq-editor-row {
+  background: #f8f8f3;
+  border: 1px solid #e4e5de;
+  margin-top: 10px;
+  padding: 14px;
+}
+
+.faq-editor-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.faq-editor-row-head strong {
+  font: 10px "DM Mono", monospace;
+  color: #7a8475;
+}
+
+.faq-editor-row-head button {
+  border: 0;
+  background: none;
+  color: #8a3932;
+  cursor: pointer;
+  font-size: 10px;
+  text-decoration: underline;
+}
+
+.faq-editor-row label {
+  margin-bottom: 10px !important;
+}
+
+.faq-editor-row label:last-child {
+  margin-bottom: 0 !important;
+}
+
+.faq-editor-row textarea {
+  resize: vertical;
+}
+
+@media (max-width: 700px) {
+  .faq-editor-heading {
+    flex-direction: column;
+  }
+}

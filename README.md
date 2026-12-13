@@ -4,7 +4,7 @@ Woo Prints serves a product storefront and a password-protected editor. Supabase
 
 ## Configure Supabase
 
-1. Run `supabase/setup.sql` in the Supabase SQL Editor. It creates the tables, demo products, public read policies, server-only publishing function, and public `product-images` Storage bucket. Rerun it to add photo support to an existing setup. No Auth user or UUID replacement is needed.
+1. Run `supabase/setup.sql` in the Supabase SQL Editor. It creates or updates the tables, public read policies, server-only publishing function, and public `product-images` Storage bucket. It does not seed or modify product rows, so it is safe to rerun. Publishing now updates products by ID and removes only products removed from the builder catalogue. No Auth user or UUID replacement is needed.
 2. In **Project Settings → API**, copy the project URL, the **Publishable key**, and a **Secret key**. If your project only shows a legacy `service_role` key, that can be used as the server secret.
 3. In Stripe, open **Developers → API keys** and copy the **Secret key**. Start with a test key (`sk_test_...`); activate your Stripe account before switching to a live key.
 
@@ -26,6 +26,8 @@ Remove the old `DATABASE_URL` if it is still set. Set `ADMIN_PASSWORD` to the pa
 Stripe Checkout charges in GBP, collects a UK shipping address, and adds £2 UK delivery. Product names and prices are validated against Supabase on the server before checkout starts. Customers are redirected to Stripe Checkout and back to the shop after payment. Payments and customer details appear in the Stripe Dashboard; order fulfillment is manual.
 
 Product photos can be uploaded from the editor as JPEG, PNG, or WebP files up to 5 MB. They are stored in the public Supabase Storage bucket; uploads are handled by the server using the private Supabase secret key. Only upload product photos, not private images. Existing products show a photo placeholder until you edit each product and upload its photo.
+
+FAQ questions and answers can be changed, added, or removed in **Builder → Page content → Frequently asked questions**, then published with **Save & publish**.
 
 Start with your `sk_test_...` key and a Stripe test card such as `4242 4242 4242 4242` (any future expiry and any CVC). Replace it with your `sk_live_...` key only after testing and activating your Stripe account. Automatic tax calculation and webhook-based order fulfillment are not configured.
 
