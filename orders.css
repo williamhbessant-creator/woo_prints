@@ -1,0 +1,9 @@
+.account-dialog{max-height:85vh;overflow-y:auto}
+.order-history{margin:18px 0}
+.order-history-head,.order-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.order-history-head h3{margin:0;font:600 16px 'Space Grotesk'}
+.order-history-head button{border:0;background:none;text-decoration:underline;font:11px 'DM Sans';cursor:pointer}
+.order-card{border-top:1px solid var(--line);padding:13px 0}
+.order-card-heading{font-size:12px}
+.order-card>p,.order-card ul{margin:7px 0 0;font-size:11px;line-height:1.6;color:var(--muted)}
+.order-card ul{padding-left:18px}

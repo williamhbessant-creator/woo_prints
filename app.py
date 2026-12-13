@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 import hmac
 import json
@@ -10,7 +10,7 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import stripe
 from flask import Flask, Response, jsonify, request, send_from_directory, session
@@ -71,6 +71,7 @@ def health():
         os.environ.get("ADMIN_PASSWORD", ""),
         app.secret_key,
         os.environ.get("STRIPE_SECRET_KEY", "").strip(),
+        os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip(),
         public_base_url,
     )
     if not all(required_settings):
@@ -264,6 +265,36 @@ def create_checkout_session():
     if not isinstance(cart_items, list) or not cart_items or len(cart_items) > 50:
         return jsonify(error="Your bag is empty or invalid."), 400
 
+    user_id = None
+    authorization = request.headers.get("Authorization", "")
+    if authorization:
+        scheme, separator, access_token = authorization.partition(" ")
+        if not separator or scheme.lower() != "bearer" or not access_token or len(access_token) > 8192:
+            return jsonify(error="Sign in again before checking out."), 401
+        user_request = Request(
+            f"{project_url}/auth/v1/user",
+            headers={
+                "apikey": publishable_key,
+                "Authorization": f"Bearer {access_token}",
+            },
+        )
+        try:
+            with urlopen(user_request, timeout=8) as response:
+                user = json.loads(response.read().decode("utf-8"))
+        except HTTPError as error:
+            if error.code in {401, 403}:
+                return jsonify(error="Your sign-in has expired. Please sign in again."), 401
+            app.logger.error("Supabase checkout user verification returned HTTP %s.", error.code)
+            return jsonify(error="Could not verify your account. Please try again."), 502
+        except (URLError, TimeoutError, ValueError):
+            app.logger.exception("Could not verify the signed-in customer for checkout.")
+            return jsonify(error="Could not verify your account. Please try again."), 502
+        try:
+            user_id = str(UUID(user["id"]))
+        except (KeyError, TypeError, ValueError):
+            app.logger.error("Supabase returned an invalid user identity for checkout.")
+            return jsonify(error="Could not verify your account. Please sign in again."), 502
+
     quantities = {}
     for item in cart_items:
         if not isinstance(item, dict):
@@ -331,6 +362,12 @@ def create_checkout_session():
 
     stripe.api_key = stripe_secret_key
     try:
+        checkout_options = {}
+        if user_id:
+            checkout_options = {
+                "client_reference_id": user_id,
+                "metadata": {"store": "woo-prints"},
+            }
         checkout_session = stripe.checkout.Session.create(
             mode="payment",
             allowed_payment_method_types=["card"],
@@ -347,6 +384,7 @@ def create_checkout_session():
             ],
             success_url=f"{public_base_url}/?checkout=success&session_id={{CHECKOUT_SESSION_ID}}",
             cancel_url=f"{public_base_url}/?checkout=cancelled",
+            **checkout_options,
         )
     except stripe.StripeError as error:
         app.logger.error("Stripe Checkout session creation failed: %s", error)
@@ -371,6 +409,107 @@ def checkout_session_status(session_id):
         paid=checkout_session.payment_status == "paid",
         status=checkout_session.status,
     )
+
+
+@app.post("/api/stripe/webhook")
+def stripe_webhook():
+    stripe_secret_key = os.environ.get("STRIPE_SECRET_KEY", "").strip()
+    webhook_secret = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
+    project_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    supabase_secret_key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    if not stripe_secret_key or not webhook_secret or not project_url or not supabase_secret_key:
+        app.logger.error("Stripe webhook or Supabase server settings are not configured.")
+        return jsonify(error="Order recording is not configured."), 503
+
+    signature = request.headers.get("Stripe-Signature", "")
+    if not signature:
+        return jsonify(error="Missing Stripe signature."), 400
+    stripe.api_key = stripe_secret_key
+    try:
+        event = stripe.Webhook.construct_event(request.get_data(), signature, webhook_secret)
+    except ValueError:
+        return jsonify(error="Invalid webhook payload."), 400
+    except stripe.error.SignatureVerificationError:
+        return jsonify(error="Invalid webhook signature."), 400
+
+    if event["type"] not in {"checkout.session.completed", "checkout.session.async_payment_succeeded"}:
+        return jsonify(received=True)
+
+    event_session = event["data"]["object"]
+    session_id = event_session.get("id", "")
+    if not isinstance(session_id, str) or not session_id.startswith("cs_") or len(session_id) > 255:
+        app.logger.error("Stripe sent a checkout event without a valid session ID.")
+        return jsonify(error="Invalid checkout session."), 400
+
+    try:
+        checkout_session = stripe.checkout.Session.retrieve(session_id)
+        if checkout_session.get("payment_status") != "paid":
+            return jsonify(received=True)
+        metadata = checkout_session.get("metadata") or {}
+        if metadata.get("store") != "woo-prints":
+            return jsonify(received=True)
+        user_id = str(UUID(str(checkout_session.get("client_reference_id") or "")))
+        amount_total = checkout_session.get("amount_total")
+        currency = checkout_session.get("currency")
+        created = checkout_session.get("created")
+        if type(amount_total) is not int or amount_total < 0 or not isinstance(currency, str):
+            raise ValueError("Stripe returned invalid checkout totals.")
+        if type(created) is not int:
+            raise ValueError("Stripe returned an invalid checkout timestamp.")
+        line_items = stripe.checkout.Session.list_line_items(
+            session_id,
+            limit=100,
+            expand=["data.price.product"],
+        )
+        items = []
+        for item in line_items.data:
+            price = item.get("price")
+            product = price.get("product") if hasattr(price, "get") else None
+            name = product.get("name") if hasattr(product, "get") else item.get("description")
+            quantity = item.get("quantity")
+            item_total = item.get("amount_total")
+            if not isinstance(name, str) or type(quantity) is not int or type(item_total) is not int:
+                raise ValueError("Stripe returned an invalid checkout line item.")
+            items.append({"name": name, "quantity": quantity, "amount_total": item_total})
+        if not items:
+            raise ValueError("Stripe returned an empty paid checkout.")
+    except stripe.StripeError as error:
+        app.logger.error("Could not retrieve paid Stripe checkout details: %s", error)
+        return jsonify(error="Could not record this order yet."), 502
+    except (TypeError, ValueError):
+        app.logger.exception("Stripe returned invalid details for a paid order.")
+        return jsonify(error="Could not record this order yet."), 502
+
+    order = {
+        "checkout_session_id": session_id,
+        "user_id": user_id,
+        "payment_status": "paid",
+        "amount_total": amount_total,
+        "currency": currency,
+        "items": items,
+        "created_at": datetime.fromtimestamp(created, tz=timezone.utc).isoformat(),
+    }
+    order_request = Request(
+        f"{project_url}/rest/v1/store_orders?on_conflict=checkout_session_id",
+        data=json.dumps([order]).encode("utf-8"),
+        headers={
+            "apikey": supabase_secret_key,
+            "Authorization": f"Bearer {supabase_secret_key}",
+            "Content-Type": "application/json",
+            "Prefer": "resolution=merge-duplicates,return=minimal",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(order_request, timeout=10):
+            pass
+    except HTTPError as error:
+        app.logger.error("Supabase order upsert returned HTTP %s.", error.code)
+        return jsonify(error="Could not record this order yet."), 502
+    except (URLError, TimeoutError, ValueError):
+        app.logger.exception("Could not save the paid order to Supabase.")
+        return jsonify(error="Could not record this order yet."), 502
+    return jsonify(received=True)
 
 
 def admin_is_authenticated():

@@ -6,6 +6,7 @@
   <title>Woo Prints — Printed for real life</title>
   <link rel="icon" type="image/png" href="/woocorp-logo.png">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/orders.css">
   <link rel="stylesheet" href="/photos.css">
   <link rel="stylesheet" href="/chat.css">
 </head>
@@ -52,6 +53,10 @@
   <dialog class="account-dialog" id="account-dialog" aria-labelledby="account-title">
     <div class="account-dialog-head"><h2 id="account-title">Your account</h2><button id="account-close" type="button" aria-label="Close account dialog">×</button></div>
     <p class="account-email" id="account-email" hidden></p>
+    <section class="order-history" id="orders-panel" aria-labelledby="orders-title" hidden>
+      <div class="order-history-head"><h3 id="orders-title">Order history</h3><button id="orders-refresh" type="button">Refresh</button></div>
+      <div id="orders-list" aria-live="polite"></div>
+    </section>
     <form id="signin-form">
       <label for="signin-email">Email address</label><input id="signin-email" type="email" autocomplete="email" required>
       <label for="signin-password">Password</label><input id="signin-password" type="password" autocomplete="current-password" required>

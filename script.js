@@ -16,12 +16,57 @@ function showAccountForm(name){
   ["signin","signup","reset","update-password"].forEach(form=>$(`${form}-form`).hidden=form!==name);
   $("account-signout").hidden=name!=="signedin";
   $("account-email").hidden=name!=="signedin";
+  $("orders-panel").hidden=name!=="signedin";
   $("account-title").textContent=name==="signup"?"Create an account":name==="reset"?"Reset your password":name==="update-password"?"Choose a new password":"Your account";
   $("account-email").textContent=currentUser?.email||"";
   $("account-message").textContent="";
   if(!$("account-dialog").open)$("account-dialog").showModal();
+  if(name==="signedin")loadOrders();
 }
 function setAccountMessage(message){$("account-message").textContent=message}
+async function loadOrders(){
+  const list=$("orders-list");
+  if(!supabase||!currentUser)return;
+  const userId=currentUser.id;
+  list.textContent="Loading your orders…";
+  const {data:orders,error}=await supabase.from("store_orders")
+    .select("checkout_session_id,payment_status,amount_total,currency,items,created_at")
+    .order("created_at",{ascending:false});
+  if(currentUser?.id!==userId)return;
+  if(error){
+    console.error(error);
+    list.textContent="Your order history couldn’t be loaded. Please try again.";
+    return;
+  }
+  list.replaceChildren();
+  if(!orders.length){
+    list.textContent="No orders yet. Orders placed while signed in appear here after payment is confirmed.";
+    return;
+  }
+  orders.forEach(order=>{
+    const card=document.createElement("article");
+    card.className="order-card";
+    const heading=document.createElement("div");
+    heading.className="order-card-heading";
+    const reference=document.createElement("strong");
+    reference.textContent="Order "+String(order.checkout_session_id).slice(-8).toUpperCase();
+    const total=document.createElement("strong");
+    total.textContent=money(Number(order.amount_total)/100);
+    heading.append(reference,total);
+    const details=document.createElement("p");
+    const date=new Date(order.created_at);
+    details.textContent=`${order.payment_status==="paid"?"Paid":"Payment pending"} · ${Number.isNaN(date.getTime())?"":date.toLocaleDateString()}`;
+    const items=document.createElement("ul");
+    (Array.isArray(order.items)?order.items:[]).forEach(item=>{
+      if(!item||typeof item.name!=="string"||!Number.isInteger(item.quantity))return;
+      const line=document.createElement("li");
+      line.textContent=`${item.name} × ${item.quantity}`;
+      items.append(line);
+    });
+    card.append(heading,details,items);
+    list.append(card);
+  });
+}
 function handleAuthSubmit(formName,action){
   $(`${formName}-form`).addEventListener("submit",async event=>{
     event.preventDefault();
@@ -48,6 +93,7 @@ $("account-dialog").addEventListener("click",event=>{
   const link=event.target.closest("[data-account-form]");
   if(link)showAccountForm(link.dataset.accountForm);
 });
+$("orders-refresh").addEventListener("click",loadOrders);
 handleAuthSubmit("signin",async form=>{
   const {error}=await supabase.auth.signInWithPassword({email:form.elements["signin-email"].value,password:form.elements["signin-password"].value});
   if(error)throw error;
@@ -134,8 +180,12 @@ async function startCheckout(){
   if(!cart.length){toast("Your bag is empty");return}
   const button=$("checkout");button.disabled=true;
   try{
+    const headers={"Content-Type":"application/json"};
+    const {data:authData,error:authError}=await supabase.auth.getSession();
+    if(authError)throw authError;
+    if(authData.session)headers.Authorization=`Bearer ${authData.session.access_token}`;
     const response=await fetch("/api/checkout/session",{
-      method:"POST",headers:{"Content-Type":"application/json"},
+      method:"POST",headers,
       body:JSON.stringify({cart:cart.map(item=>({id:item.id,quantity:item.qty}))})
     });
     const result=await response.json();

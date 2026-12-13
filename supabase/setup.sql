@@ -19,6 +19,19 @@ create table if not exists public.store_content (
   content jsonb not null check (jsonb_typeof(content) = 'object')
 );
 
+create table if not exists public.store_orders (
+  checkout_session_id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  payment_status text not null check (payment_status = 'paid'),
+  amount_total bigint not null check (amount_total >= 0),
+  currency text not null check (currency ~ '^[a-z]{3}$'),
+  items jsonb not null check (jsonb_typeof(items) = 'array'),
+  created_at timestamptz not null
+);
+
+create index if not exists store_orders_user_created_idx
+  on public.store_orders (user_id, created_at desc);
+
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'product-images',
@@ -34,12 +47,16 @@ set public = excluded.public,
 
 alter table public.store_products enable row level security;
 alter table public.store_content enable row level security;
+alter table public.store_orders enable row level security;
 
 grant usage on schema public to anon, authenticated;
 grant select on public.store_products, public.store_content to anon, authenticated;
 grant usage on schema public to service_role;
 grant select, insert, update, delete on public.store_products, public.store_content to service_role;
 revoke insert, update, delete on public.store_products, public.store_content from anon, authenticated;
+revoke all on public.store_orders from anon, authenticated;
+grant select on public.store_orders to authenticated;
+grant select, insert, update on public.store_orders to service_role;
 
 drop policy if exists "Public can read store products" on public.store_products;
 create policy "Public can read store products"
@@ -50,6 +67,11 @@ drop policy if exists "Public can read store content" on public.store_content;
 create policy "Public can read store content"
   on public.store_content for select to anon, authenticated
   using (true);
+
+drop policy if exists "Customers can read their own orders" on public.store_orders;
+create policy "Customers can read their own orders"
+  on public.store_orders for select to authenticated
+  using ((select auth.uid()) = user_id);
 
 drop policy if exists "Store admin can manage products" on public.store_products;
 drop policy if exists "Store admin can manage content" on public.store_content;
