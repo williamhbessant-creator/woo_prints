@@ -27,3 +27,5 @@ services:
         value: https://woo-prints.onrender.com
       - key: OPENAI_API_KEY
         sync: false
+      - key: OPENAI_MODEL
+        sync: false

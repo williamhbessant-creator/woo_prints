@@ -21,6 +21,7 @@ In the Render service's **Environment** settings, add:
 - `STRIPE_SECRET_KEY` — your Stripe secret key (`sk_test_...` while testing, then `sk_live_...` for real payments)
 - `PUBLIC_BASE_URL` — the public HTTPS address of the shop; the Blueprint defaults to `https://woo-prints.onrender.com`
 - `OPENAI_API_KEY` — your OpenAI API key; keep it private in Render
+- `OPENAI_MODEL` — the OpenAI model ID to use, such as `gpt-6-luna`. If left unset locally, the app defaults to `gpt-6-luna`.
 
 Remove the old `DATABASE_URL` if it is still set. Set `ADMIN_PASSWORD` to the password you want to use; choose a long, unique password. Never put the Supabase secret/service-role key in browser code or use it as the publishable key.
 
@@ -31,6 +32,8 @@ Product photos can be uploaded from the editor as JPEG, PNG, or WebP files up to
 FAQ questions and answers can be changed, added, or removed in **Builder → Page content → Frequently asked questions**, then published with **Save & publish**.
 
 The floating AI shopping assistant answers from the live product catalogue and FAQs. It cannot look up orders or payments. Chat messages are sent to OpenAI and are not stored by this app; set an API usage budget in your OpenAI account to control costs.
+
+To change the assistant model, set `OPENAI_MODEL` in the Render service's **Environment** settings to a model ID available to your OpenAI API account, then save and redeploy.
 
 Start with your `sk_test_...` key and a Stripe test card such as `4242 4242 4242 4242` (any future expiry and any CVC). Replace it with your `sk_live_...` key only after testing and activating your Stripe account. Automatic tax calculation and webhook-based order fulfillment are not configured.
 
